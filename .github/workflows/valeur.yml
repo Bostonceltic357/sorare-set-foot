@@ -1,0 +1,64 @@
+name: Valeur des cartes
+
+# Une fois par semaine : budget de soirs de chaque palier (budgets.py), puis ce que chaque joueur manquant, chaque
+# pack et chaque gemme rapporteraient à chaque compte. Calcul long (plus d'une heure) : séparé des passages. Le passage
+# suivant joint le résultat à la page.
+# 28/11/2026 : rien d'enregistré depuis le 13/11. Les trois calculs dépassaient sans doute les 90 min autorisées (budgets
+# seuls : 42 min le 13/11), et le job était coupé avant l'enregistrement final. Désormais : 4 h au plus, chaque calcul
+# enregistré dès qu'il est fini, et une file d'attente à part (dans celle des passages, un lancement en attente pouvait
+# être annulé par le passage suivant).
+on:
+  schedule:
+    - cron: "23 8 * * 1"        # lundi 09:23 Paris
+  workflow_dispatch:
+
+concurrency:
+  group: valeur                # file à part : les passages ne l'annulent plus ; fichiers distincts des leurs
+  cancel-in-progress: false
+
+jobs:
+  valeur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Masquer les identifiants dans les journaux
+        env:
+          SORARE_SLUGS: ${{ secrets.SORARE_SLUGS }}
+        run: |
+          IFS=',' read -ra LISTE <<< "$SORARE_SLUGS"
+          for s in "${LISTE[@]}"; do
+            s="$(echo "$s" | xargs)"
+            [ -n "$s" ] && echo "::add-mask::$s"
+          done
+
+      - name: Scores longs (82 derniers matchs officiels par joueur)
+        run: |
+          python scores_longs.py
+          bash .github/enregistrer.sh "Scores longs" donnees/scores_longs.json
+
+      - name: Budget de soirs par palier (courbes chance / temps et valeur de la suite du set)
+        continue-on-error: true      # en cas d'échec, le passage garde le budget de la semaine précédente
+        env:
+          SORARE_SLUGS: ${{ secrets.SORARE_SLUGS }}
+        run: |
+          python budgets.py
+          bash .github/enregistrer.sh "Budgets de soirs" donnees/budgets.json
+
+      - name: Valeur des cartes
+        env:
+          SORARE_SLUGS: ${{ secrets.SORARE_SLUGS }}
+        # historique.json n'est plus enregistré ici : c'est le fichier des passages, ils le tiennent à jour
+        run: |
+          python valeur_cartes.py
+          bash .github/enregistrer.sh "Valeur des cartes" donnees/valeur_cartes.json donnees/joueurs_set.json

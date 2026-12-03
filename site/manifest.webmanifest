@@ -1,0 +1,16 @@
+{
+  "name": "Set NBA",
+  "short_name": "Set NBA",
+  "description": "Conseil du soir pour le mode Set NBA de Sorare",
+  "lang": "fr",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#0c101a",
+  "theme_color": "#101522",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

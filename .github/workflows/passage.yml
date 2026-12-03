@@ -1,0 +1,90 @@
+name: Passage
+
+# Heures en UTC. Paris est à UTC+1 pendant toute l'édition (fin le 6 janvier 2027, heure d'hiver).
+# GitHub peut lancer un passage planifié avec retard : la page affiche l'heure du dernier calcul.
+on:
+  schedule:
+    # Choisis par le joueur le 14 novembre 2026 (heure de Paris = UTC+1 jusqu'à la fin du set) :
+    - cron: "30 18 * * *"       # 19:30 : packs du jour ouverts, galeries à jour, projections du soir
+    - cron: "30 21 * * *"       # 22:30 : avant de se coucher
+    # Puis la veille de dernière minute : le robot Cloudflare (worker/veille.js) relance le calcul d'un compte
+    # 30 min avant le premier match de chaque équipe qui peut encore changer (heures écrites par veille.py).
+    # GitHub peut lancer un passage planifié avec quelques minutes de retard.
+  workflow_dispatch:           # déclenchement manuel depuis l'onglet Actions, ou par la page après un enregistrement
+    inputs:
+      compte:
+        description: "Recalculer un seul compte (alias, par exemple William) ; vide : tous"
+        required: false
+        default: ""
+
+concurrency:
+  group: passage
+  cancel-in-progress: false
+
+jobs:
+  passage:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write          # enregistrer le journal et les relevés
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Masquer les identifiants dans les journaux
+        env:
+          SORARE_SLUGS: ${{ secrets.SORARE_SLUGS }}
+        run: |
+          IFS=',' read -ra LISTE <<< "$SORARE_SLUGS"
+          for s in "${LISTE[@]}"; do
+            s="$(echo "$s" | xargs)"
+            [ -n "$s" ] && echo "::add-mask::$s"
+          done
+
+      - name: Lire les équipes saisies dans la page
+        if: vars.PUBLIER_CLOUDFLARE == 'oui'
+        continue-on-error: true
+        env:
+          PAGE_MOT_DE_PASSE: ${{ secrets.PAGE_MOT_DE_PASSE }}
+        run: python equipes.py https://set-nba-l14r8b.pages.dev
+
+      - name: Passage
+        env:
+          SORARE_SLUGS: ${{ secrets.SORARE_SLUGS }}
+          COMPTE_SEUL: ${{ github.event.inputs.compte }}
+        run: python passage.py
+
+      # Publication d'abord : elle ne dépend pas de l'enregistrement dans le dépôt.
+      # Adresse : https://set-nba-l14r8b.pages.dev (nom tiré au hasard, protégé par le seul chiffrement).
+      # Données chiffrées par le mot de passe PAGE_MOT_DE_PASSE ; ne s'active que si la variable de dépôt
+      # PUBLIER_CLOUDFLARE vaut « oui ». Sans mot de passe, chiffrer.py s'arrête : jamais de données en clair.
+      - name: Publier la page chiffrée (Cloudflare Pages)
+        if: vars.PUBLIER_CLOUDFLARE == 'oui'
+        env:
+          PAGE_MOT_DE_PASSE: ${{ secrets.PAGE_MOT_DE_PASSE }}
+          JETON_RELANCE: ${{ secrets.JETON_RELANCE }}   # nom libre : GitHub refuse les secrets en GITHUB_…
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: PROJET=set-nba-l14r8b bash publier.sh
+
+      # Si un autre passage ou une modification a été poussé entre-temps, les fichiers produits par
+      # ce passage-ci (plus récents) l'emportent ; trois tentatives.
+      - name: Enregistrer le journal et les relevés
+        if: always()
+        run: |
+          git config user.name "passage-automatique"
+          git config user.email "actions@users.noreply.github.com"
+          git add journal.csv donnees/conditionnels.csv donnees/historique.json donnees/projections_avance.json donnees/etoiles.csv site/donnees.json CONSEIL.md
+          git diff --cached --quiet && exit 0
+          git commit -m "Passage du $(date -u +'%Y-%m-%d %H:%M') UTC"
+          for essai in 1 2 3; do
+            if git pull --rebase -X theirs && git push; then exit 0; fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((essai * 10))
+          done
+          exit 1

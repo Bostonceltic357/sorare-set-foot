@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0d0a24">
+<title>Comment l'assistant décide</title>
+<link rel="icon" href="icone-192.png">
+<style>
+:root { --nuit: #0d0a24; --panneau: rgba(18, 16, 40, .86); --bord: rgba(160, 150, 255, .16); --texte: #f3f1ff; --doux: #a9a3cf; --violet-2: #a58bff; --vert: #2fd36f; --bleu: #59a7ff; --jaune: #ffc542; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--texte); background: var(--nuit) radial-gradient(ellipse at 50% -10%, rgba(124, 92, 255, .35), transparent 60%) no-repeat;
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; padding: 0 16px calc(30px + env(safe-area-inset-bottom)); }
+main { max-width: 620px; margin: 0 auto; }
+h1 { font-size: 26px; font-weight: 900; letter-spacing: -.02em; margin: 28px 0 4px; }
+.sous { color: var(--doux); margin: 0 0 18px; }
+section { background: var(--panneau); border: 1px solid var(--bord); border-radius: 16px; padding: 14px 16px; margin: 12px 0; }
+h2 { font-size: 16px; margin: 0 0 6px; }
+p, li { color: #dcd8f5; }
+p { margin: 6px 0; }
+ul { margin: 6px 0; padding-left: 20px; }
+li { margin: 4px 0; }
+b { color: var(--texte); }
+.trois { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.trois div { border-radius: 12px; padding: 10px; background: rgba(255,255,255,.05); border: 1px solid var(--bord); font-size: 13px; }
+.trois b { display: block; font-size: 14px; margin-bottom: 2px; }
+.v b { color: var(--vert); } .t b { color: var(--bleu); } .c b { color: var(--jaune); }
+a { color: var(--violet-2); }
+@media (max-width: 420px) { .trois { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Comment l'assistant décide</h1>
+<p class="sous">Hot Streak, Set NBA · le plan des vies sur les 4 prochains soirs</p>
+
+<section>
+  <h2>🎯 Le but</h2>
+  <p>Gagner le plus possible d'ici la fin du set, sur chaque compte. Les paliers 1 à 4 rapportent essences et gemmes à chaque tour ; les paliers 5 et 6 (100 € et 1 000 €) sont un alignement de planètes. Il faut donc aller vite sur les premiers paliers et multiplier les allers-retours, sans gaspiller les rares occasions des derniers.</p>
+</section>
+
+<section>
+  <h2>🗓️ Un plan, pas un coup</h2>
+  <p>Chaque passage, l'assistant regarde tes vies libres et construit un <b>plan complet sur les 4 prochains soirs</b> :</p>
+  <ul>
+    <li>des équipes résolues dans la nuit ;</li>
+    <li>des équipes sur 2 à 4 soirs (chaque carte compte sur le prochain match de son joueur) ;</li>
+    <li>des équipes en parallèle ou étalées dans le temps ;</li>
+    <li>des vies gardées quand aucune équipe ne vaut sa vie.</li>
+  </ul>
+  <p>Tu ne fais que les équipes de <b>ce soir</b>. Le reste du plan est refait à chaque passage, avec les nouvelles projections et tes équipes enregistrées.</p>
+</section>
+
+<section>
+  <h2>⚖️ Trois forces à équilibrer</h2>
+  <div class="trois">
+    <div class="v"><b>Vitesse</b>Un palier passé cette nuit vaut plus qu'un palier passé dans trois soirs : le set a une fin.</div>
+    <div class="t"><b>Valeur du palier</b>Passer le palier 3 vaut peu en soi ; ce qui compte, c'est avancer vers les paliers suivants.</div>
+    <div class="c"><b>Chance</b>Plus d'équipes, plus de chance de passer, mais chaque vie jouée manque ensuite.</div>
+  </div>
+  <p style="margin-top:10px">Chaque plan reçoit une note : le gain espéré d'ici la fin du set. L'assistant garde le plan le mieux noté. Si une nuit suffit, il la choisit ; une équipe sur plusieurs soirs n'est retenue que si elle rapporte plus qu'elle ne coûte en temps.</p>
+</section>
+
+<section>
+  <h2>🔒 Cartes bloquées</h2>
+  <ul>
+    <li>Une carte reste bloquée jusqu'au résultat de son équipe, même si son match est déjà joué.</li>
+    <li>Deux équipes qui se chevauchent dans le temps n'ont jamais la même carte. Mettre ta star dans une équipe sur trois soirs, c'est la priver de ses matchs suivants.</li>
+    <li>Deux cartes du même joueur peuvent aller dans deux équipes : leurs résultats sont alors liés (si le joueur rate son match, les deux équipes en souffrent), et le calcul en tient compte.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>📏 Le plafond</h2>
+  <p>À côté du plan, l'assistant affiche la meilleure chance de passer le palier en jouant <b>toutes</b> les vies sur les 4 soirs, sans regarder le temps. L'écart entre les deux, c'est ce qu'on laisse volontairement pour aller plus vite ou garder des vies pour la suite.</p>
+</section>
+
+<section>
+  <h2>🩹 Blessures et absences</h2>
+  <p>Un joueur annoncé ce soir peut être déclaré absent d'ici son match : ce risque, mesuré sur les matchs du set (environ 2 % par jour d'écart, en plus des absences de dernière minute), est compté pour chaque joueur. Un joueur douteux aujourd'hui est écarté ce soir, mais compté les soirs suivants avec 30 % d'absence : les blessures du jour ne figent pas le plan.</p>
+</section>
+
+<section>
+  <h2>🎯 Les chances sont-elles justes ?</h2>
+  <p>Chaque passage compare les passages annoncés aux passages réels, sur les trois comptes. Au bout de 10 soirs, l'assistant corrige de lui-même ses chances s'il se montre trop prudent ou trop optimiste, avec une correction plafonnée pour ne pas s'emballer sur deux bonnes nuits.</p>
+</section>
+
+<section>
+  <h2>🔁 Équipes déjà en jeu</h2>
+  <p>Quand tu as enregistré tes équipes dans la page, l'assistant les suit et les compte dans le plan : leurs cartes restent bloquées jusqu'à leur résultat, et le plan dit s'il vaut mieux les garder, modifier une équipe en attente ou annuler une équipe en cours. Modifier une équipe qui n'a pas commencé ne coûte rien ; annuler une équipe en cours coûte sa vie.</p>
+</section>
+
+<p><a href="./">← Retour à la page</a></p>
+</main>
+</body>
+</html>

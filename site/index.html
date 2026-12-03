@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0d0a24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Set NBA</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<style>
+:root {
+  --nuit: #0d0a24; --panneau: rgba(18, 16, 40, .86); --panneau-2: rgba(34, 30, 68, .9); --bord: rgba(160, 150, 255, .16);
+  --texte: #f3f1ff; --doux: #a9a3cf; --pale: #6f6a99;
+  --violet: #7c5cff; --violet-2: #a58bff; --vert: #2fd36f; --vert-2: #b8f34a; --jaune: #ffc542; --rouge: #ff5d6c; --bleu: #59a7ff; --or: #ffcf5a;
+  --rayon: 16px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--texte); background-color: var(--nuit);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  padding-bottom: calc(30px + env(safe-area-inset-bottom)); overflow-x: hidden; min-height: 100vh;
+}
+/* Fond : une salle de basket la nuit — projecteurs violets et lignes de terrain */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 35% at 50% -5%, rgba(140, 110, 255, .55), transparent 70%),
+    radial-gradient(35% 25% at 8% 12%, rgba(90, 120, 255, .35), transparent 70%),
+    radial-gradient(35% 25% at 92% 12%, rgba(200, 90, 255, .30), transparent 70%),
+    radial-gradient(80% 50% at 50% 110%, rgba(255, 140, 60, .18), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 800' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='none' stroke='%23b9a8ff' stroke-opacity='.10' stroke-width='2'%3E%3Crect x='20' y='20' width='360' height='760' rx='6'/%3E%3Cline x1='20' y1='400' x2='380' y2='400'/%3E%3Ccircle cx='200' cy='400' r='60'/%3E%3Ccircle cx='200' cy='400' r='18'/%3E%3Crect x='140' y='20' width='120' height='170'/%3E%3Ccircle cx='200' cy='190' r='60'/%3E%3Cpath d='M60 20 V110 A150 150 0 0 0 340 110 V20'/%3E%3Crect x='140' y='610' width='120' height='170'/%3E%3Ccircle cx='200' cy='610' r='60'/%3E%3Cpath d='M60 780 V690 A150 150 0 0 1 340 690 V780'/%3E%3C/g%3E%3C/svg%3E") center / cover no-repeat,
+    linear-gradient(180deg, #1a1240 0%, #0d0a24 45%, #0a0820 100%);
+}
+main { max-width: 600px; margin: 0 auto; padding: 0 14px; }
+button { font: inherit; color: inherit; }
+
+/* En-tête */
+.haut { position: sticky; top: 0; z-index: 5; padding: calc(10px + env(safe-area-inset-top)) 0 10px;
+  background: linear-gradient(180deg, rgba(13, 10, 36, .96) 70%, rgba(13, 10, 36, 0)); }
+.titre-app { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.marque { display: flex; align-items: center; gap: 8px; font-weight: 850; font-size: 19px; letter-spacing: -.01em; }
+.marque .ballon { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffb35c, #e86a1a 70%); box-shadow: inset 0 0 0 1.5px rgba(0,0,0,.35); }
+.maj { font-size: 12px; color: var(--doux); white-space: nowrap; background: rgba(255,255,255,.06); border: 1px solid var(--bord); padding: 4px 10px; border-radius: 99px; }
+.maj.vieux { color: var(--rouge); border-color: rgba(255, 93, 108, .5); font-weight: 700; }
+.onglets { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-top: 10px;
+  background: rgba(255,255,255,.05); border: 1px solid var(--bord); border-radius: 14px; padding: 4px; }
+.onglets button { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--doux); font-weight: 750;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; }
+.onglets button[aria-selected="true"] { background: linear-gradient(135deg, var(--violet), #5a3fe0); color: #fff; box-shadow: 0 6px 18px rgba(124, 92, 255, .35); }
+.point { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+/* Scène Hot Streak, comme l'écran du jeu */
+.scene { text-align: center; margin-top: 10px; }
+.badge-mode { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 1.5px solid rgba(255,255,255,.55);
+  border-radius: 4px; font-weight: 900; letter-spacing: .06em; font-size: 15px; text-transform: uppercase; }
+.consigne { margin-top: 8px; font-size: 14px; color: var(--doux); }
+.consigne b { color: var(--texte); }
+.coeurs { margin-top: 6px; font-size: 16px; letter-spacing: 2px; }
+
+/* Panneaux */
+.panneau { background: var(--panneau); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 12px; margin-top: 14px;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.panneau > .entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.panneau > .entete h2 { margin: 0; font-size: 13px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
+.panneau > .entete .info { font-size: 12px; color: var(--doux); }
+.titre-centre { text-align: center; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; font-size: 13px; margin-bottom: 10px; }
+
+/* Conseil */
+.conseil { border-radius: var(--rayon); padding: 14px; margin-top: 14px; position: relative; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.14); box-shadow: 0 12px 30px rgba(0,0,0,.4); }
+.conseil.vert { background: linear-gradient(135deg, rgba(20, 150, 90, .95), rgba(30, 90, 70, .95)); }
+.conseil.bleu { background: linear-gradient(135deg, rgba(80, 70, 230, .95), rgba(50, 40, 150, .95)); }
+.conseil.jaune { background: linear-gradient(135deg, rgba(190, 130, 10, .95), rgba(110, 70, 20, .95)); }
+.conseil.rouge { background: linear-gradient(135deg, rgba(200, 50, 70, .95), rgba(110, 30, 50, .95)); }
+.conseil.gris { background: linear-gradient(135deg, rgba(80, 80, 110, .95), rgba(45, 45, 70, .95)); }
+.conseil .sur { font-size: 11px; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; opacity: .85; }
+.conseil .action { font-size: 24px; font-weight: 900; letter-spacing: -.02em; line-height: 1.15; margin-top: 2px; padding-right: 96px; }
+.conseil .detail { font-size: 13.5px; margin-top: 4px; opacity: .92; padding-right: 92px; }
+.conseil .chance { position: absolute; right: 14px; top: 14px; text-align: right; }
+.conseil .chance b { display: block; font-size: 30px; font-weight: 900; letter-spacing: -.02em; line-height: 1; }
+.conseil .chance span { display: block; font-size: 11px; opacity: .85; max-width: 86px; margin-left: auto; line-height: 1.2; margin-top: 3px; }
+
+/* Cartes, comme dans le jeu */
+.rangee-cartes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.carte { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.visuel { position: relative; width: 100%; aspect-ratio: 5 / 8; border-radius: 9px; overflow: hidden;
+  background: linear-gradient(160deg, #3a3170, #1c173d); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 6px 14px rgba(0,0,0,.45); }
+.visuel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.visuel .sans { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 900; font-size: 18px; color: var(--violet-2); padding: 4px; text-align: center; }
+/* Bonus d'édition : sous la carte, pour ne pas cacher le visuel */
+.ed { height: 15px; line-height: 15px; font-size: 10.5px; font-weight: 900; color: var(--violet-2); margin-top: -2px; }
+.ed.fort { color: #ff9f6b; }
+.ed:empty { visibility: hidden; }
+.score { min-width: 40px; text-align: center; font-weight: 900; font-size: 13px; border-radius: 99px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+.score.joue { background: var(--vert); color: #06210f; }
+.score.joue.faible { background: var(--vert-2); }
+.score.joue.nul { background: #c9c6e8; color: #1a1636; }
+.score.prevu { color: var(--texte); font-size: 11px; font-weight: 800; padding: 0; text-transform: uppercase; }
+.score.prevu small { display: block; color: var(--doux); font-weight: 650; font-size: 10.5px; text-transform: none; }
+.barre-total { margin-top: 12px; border-radius: 12px; padding: 10px 12px; background: rgba(255,255,255,.06); display: flex; justify-content: space-between; align-items: center; gap: 8px; position: relative; overflow: hidden; }
+.barre-total .rempli { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, rgba(124, 92, 255, .45), rgba(124, 92, 255, .15)); }
+.barre-total > * { position: relative; }
+.barre-total b { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.barre-total span { font-size: 12px; color: var(--doux); }
+.sous-ligne { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--doux); margin-top: 8px; flex-wrap: wrap; }
+.sous-ligne b { color: var(--texte); }
+
+/* Boutons */
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.bouton { min-height: 46px; border-radius: 12px; border: 1px solid var(--bord); background: rgba(255,255,255,.07); color: var(--texte); font-weight: 800; cursor: pointer; padding: 0 12px; }
+.bouton.plein { background: linear-gradient(135deg, var(--violet), #5a3fe0); border-color: transparent; box-shadow: 0 6px 16px rgba(124, 92, 255, .35); }
+.bouton:disabled { opacity: .45; cursor: default; }
+.lien-texte { background: none; border: 0; color: var(--doux); font-size: 12px; text-decoration: underline; cursor: pointer; padding: 8px; min-height: 44px; }
+
+/* Petits textes */
+.note { font-size: 12.5px; color: var(--doux); margin-top: 10px; }
+.alerte { font-size: 12.5px; color: var(--rouge); margin-top: 10px; font-weight: 650; }
+.ok { font-size: 12.5px; color: var(--vert); margin-top: 10px; font-weight: 700; }
+.etiquette-etat { font-size: 10.5px; font-weight: 900; letter-spacing: .08em; padding: 3px 8px; border-radius: 99px; text-transform: uppercase; }
+.etiquette-etat.en_cours { background: rgba(47, 211, 111, .18); color: var(--vert); }
+.etiquette-etat.en_attente { background: rgba(255, 255, 255, .1); color: var(--doux); }
+.etiquette-etat.terminee { background: rgba(255, 207, 90, .18); color: var(--or); }
+.etiquette-etat.echouee { background: rgba(255, 93, 108, .18); color: var(--rouge); }
+.verdict { margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-weight: 800; font-size: 13.5px; }
+.verdict.garder { background: rgba(47, 211, 111, .12); color: var(--vert); }
+.verdict.annuler { background: rgba(255, 93, 108, .14); color: var(--rouge); }
+.verdict.modifier { background: rgba(255, 197, 66, .14); color: var(--jaune); }
+.etiquette-etat.nouvelle { background: rgba(89, 167, 255, .18); color: var(--bleu); }
+details { margin-top: 10px; }
+summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 750; list-style: none; font-size: 14px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "›"; font-size: 20px; color: var(--doux); transition: transform .15s; }
+details[open] summary::after { transform: rotate(90deg); }
+
+/* Recalcul en cours */
+.recalcul { position: sticky; top: 108px; z-index: 4; margin-top: 10px; border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 750;
+  background: rgba(89, 167, 255, .18); border: 1px solid rgba(89, 167, 255, .45); color: #cfe3ff; display: flex; gap: 8px; align-items: center; }
+.recalcul .roue { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(207, 227, 255, .35); border-top-color: #cfe3ff; animation: tourne 1s linear infinite; flex: none; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+
+/* Arbitrage */
+.ligne-valeur { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--bord); font-size: 14px; }
+.ligne-valeur b { color: var(--vert); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arbitrage { border-radius: 14px; padding: 12px; margin-top: 4px; margin-bottom: 4px; background: linear-gradient(135deg, rgba(255, 159, 67, .22), rgba(255, 93, 143, .14)); border: 1px solid rgba(255, 159, 67, .45); }
+.arbitrage.calme { background: rgba(255,255,255,.05); border-color: var(--bord); }
+.arbitrage .titre { font-weight: 900; font-size: 15px; }
+.arbitrage .gain { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.arbitrage .gain b { font-size: 22px; font-weight: 900; }
+.arbitrage ol { margin: 8px 0 0; padding-left: 20px; font-size: 13.5px; }
+.arbitrage li { margin: 4px 0; }
+
+/* Paliers */
+.paliers { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.palier { border-radius: 10px; padding: 8px 2px; text-align: center; background: rgba(255,255,255,.05); border: 1px solid var(--bord); }
+.palier b { display: block; font-size: 13px; font-weight: 900; }
+.palier span { display: block; font-size: 10px; color: var(--doux); margin-top: 2px; }
+.palier.fait { background: rgba(47, 211, 111, .16); border-color: rgba(47, 211, 111, .45); }
+.palier.encours { background: linear-gradient(160deg, rgba(124, 92, 255, .5), rgba(90, 63, 224, .3)); border-color: var(--violet-2); box-shadow: 0 0 0 2px rgba(165, 139, 255, .25); }
+.palier.verrou { opacity: .5; }
+
+/* Défi */
+.defi { display: grid; grid-template-columns: 74px 1fr 84px; gap: 12px; align-items: center; }
+.defi .qui { font-size: 18px; font-weight: 900; line-height: 1.2; }
+.defi .sous { font-size: 12px; color: var(--doux); margin-top: 2px; }
+.puces { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+.puce { font-size: 11px; font-weight: 800; border-radius: 6px; padding: 2px 7px; background: rgba(255,255,255,.08); color: var(--doux); }
+.puce.forte { background: rgba(124, 92, 255, .25); color: #d9d0ff; }
+.anneau { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; }
+.anneau > div { width: 66px; height: 66px; border-radius: 50%; background: #17132f; display: grid; place-items: center; text-align: center; }
+.anneau b { display: block; font-size: 19px; font-weight: 900; line-height: 1; }
+.anneau span { display: block; font-size: 9.5px; color: var(--doux); margin-top: 2px; }
+
+/* Bilan */
+.tuiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.tuile { background: rgba(255,255,255,.05); border: 1px solid var(--bord); border-radius: 12px; padding: 10px 12px; }
+.tuile b { display: block; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.tuile span { font-size: 12px; color: var(--doux); }
+
+/* Sélecteur d'état */
+.choix { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 6px; }
+.choix.vies { grid-template-columns: repeat(4, 1fr); }
+.choix button { min-height: 44px; border-radius: 10px; border: 1px solid var(--bord); background: rgba(255,255,255,.06); font-weight: 800; cursor: pointer; }
+.choix button[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); }
+.etiquette { font-size: 12px; color: var(--doux); margin-top: 8px; }
+
+/* Composer une équipe (plein écran) */
+.voile { position: fixed; inset: 0; z-index: 20; background: rgba(8, 6, 22, .97); display: flex; flex-direction: column;
+  padding: calc(10px + env(safe-area-inset-top)) 14px calc(10px + env(safe-area-inset-bottom)); }
+.voile .barre { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.voile h3 { margin: 0; font-size: 17px; }
+.voile .compteur { font-size: 13px; color: var(--doux); font-weight: 700; }
+.voile input[type=search] { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid var(--bord); background: rgba(255,255,255,.06); color: var(--texte);
+  font: inherit; font-size: 16px; padding: 0 12px; margin-top: 10px; }
+.filtres { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; }
+.filtres button { flex: none; min-height: 36px; border-radius: 99px; border: 1px solid var(--bord); background: rgba(255,255,255,.06); padding: 0 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.filtres button[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); }
+.choisies { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+.choisies .vide-case { aspect-ratio: 5 / 8; border-radius: 9px; border: 1.5px dashed var(--bord); }
+.grille { flex: 1; overflow-y: auto; margin-top: 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-content: start; padding-bottom: 8px; }
+.grille .carte, .choisies .carte { cursor: pointer; }
+.nom-carte { font-size: 10.5px; text-align: center; line-height: 1.15; color: var(--doux); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.grille .carte.prise .visuel { outline: 3px solid var(--vert); outline-offset: -3px; }
+.grille .carte.engagee { opacity: .35; }
+.voile .bas { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 8px; }
+
+.pied { font-size: 12px; color: var(--pale); text-align: center; margin: 22px 8px 0; }
+.lien { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 14px; border-radius: 14px;
+  background: rgba(255,255,255,.08); border: 1px solid var(--bord); color: var(--texte); font-weight: 800; text-decoration: none; }
+.vide { padding: 60px 0; text-align: center; color: var(--doux); }
+
+/* Mot de passe */
+.verrou-page { margin-top: 60px; text-align: center; }
+.verrou-page .cadenas { font-size: 34px; }
+.verrou-page h2 { font-size: 20px; margin: 10px 0 6px; }
+.verrou-page p { color: var(--doux); font-size: 14px; margin: 0 0 18px; }
+.verrou-page input { width: 100%; min-height: 48px; border-radius: 12px; border: 1px solid var(--bord); background: rgba(255,255,255,.06); color: var(--texte); font: inherit; font-size: 16px; padding: 0 14px; }
+.verrou-page button { width: 100%; margin-top: 10px; }
+.verrou-page .erreur { color: var(--rouge); font-size: 13px; min-height: 18px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="haut">
+    <div class="titre-app"><div class="marque"><span class="ballon"></span>Set NBA</div><div class="maj" id="maj">Chargement…</div></div>
+    <div class="onglets" id="onglets" role="tablist"></div>
+  </div>
+  <div id="vue"></div>
+  <div class="pied" id="pied"></div>
+</main>
+<script>
+"use strict";
+let D = null, compte = 0, flash = "";
+const etatChoisi = {};          // par compte : {palier, vies} choisis à la main
+let SAISIES = null;             // équipes enregistrées dans le service, par compte (null : pas encore lues)
+let SERVICE = "inconnu";        // "ok", "absent" (page locale ou service non installé), "refuse"
+
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+const pct = q => q < 0.001 ? "< 0,1 %" : (100 * q >= 10 ? Math.round(100 * q) + " %" : (100 * q).toFixed(1).replace(".", ",") + " %");
+const nb = (x, d = 0) => (x || 0).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = o => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", ...o });
+function jourHeure(iso) {
+  const p = fmt({ weekday: "short", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(iso));
+  const v = t => (p.find(x => x.type === t) || {}).value || "";
+  return { jour: v("weekday").replace(".", "").toUpperCase(), heure: v("hour") + ":" + v("minute") };
+}
+const quand = iso => { const j = jourHeure(iso); return j.jour.toLowerCase() + " · " + j.heure; };
+const soirLong = s => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric" }).format(new Date(s + "T12:00:00Z"));
+const etoiles = n => nb(n, n % 1 ? 1 : 0) + " ★";
+const initiales = nom => (nom || "?").split(/[\s-]+/).filter(Boolean).map(m => m[0]).slice(0, 2).join("").toUpperCase();
+
+function memo(cle, val) {
+  try { if (val === undefined) return JSON.parse(localStorage.getItem(cle) || "null"); localStorage.setItem(cle, JSON.stringify(val)); }
+  catch (e) { /* stockage indisponible : la page marche sans */ }
+  return null;
+}
+function etat(c) {
+  const lu = c.etat_lu ? { palier: c.etat_lu.palier, vies: Math.max(1, c.etat_lu.vies) } : { palier: 1, vies: 4 };
+  return etatChoisi[c.alias] || lu;
+}
+// Bonus d'une carte en pourcentage, quelle que soit sa forme (multiplicateur 1,15 ou pourcentage 15)
+const bonusPct = c => { const b = c.bonus_brut || c.bonus || 0; return b > 0 && b < 3 ? Math.round(100 * (b - 1)) : Math.round(b); };
+
+/* ---------- Une carte, comme dans le jeu ---------- */
+function carteJeu(c, opts = {}) {
+  const k = el("div", "carte");
+  const v = el("div", "visuel");
+  if (c.photo) {
+    const im = el("img"); im.src = c.photo; im.alt = c.nom || ""; im.loading = "lazy";
+    im.onerror = () => { im.remove(); v.appendChild(el("div", "sans", initiales(c.nom))); };
+    v.appendChild(im);
+  } else v.appendChild(el("div", "sans", initiales(c.nom)));
+  const b = bonusPct(c);
+  k.appendChild(v);
+  k.appendChild(el("div", "ed" + (b >= 15 ? " fort" : ""), b > 0 ? "+" + b + " %" : ""));
+  if (opts.nom) k.appendChild(el("div", "nom-carte", c.nom));
+  if (opts.score !== false) {
+    if (c.joue) k.appendChild(el("div", "score joue" + (c.points < 20 ? " nul" : c.points < 35 ? " faible" : ""), nb(c.points, 0)));
+    else if (c.en_match) k.appendChild(el("div", "score prevu", "EN JEU"));
+    else if (c.date) {
+      const j = jourHeure(c.date); const s = el("div", "score prevu", j.jour);
+      s.appendChild(el("small", "", j.heure + (opts.projete && c.points ? " · " + nb(c.points, 0) : ""))); k.appendChild(s);
+    }
+  }
+  return k;
+}
+function rangeeCartes(cartes, opts) { const r = el("div", "rangee-cartes"); cartes.forEach(c => r.appendChild(carteJeu(c, opts))); return r; }
+function barreTotal(total, cible, gauche, droite) {
+  const t = el("div", "barre-total"); const r = el("div", "rempli"); r.style.width = Math.min(100, 100 * total / (cible || 1)) + "%"; t.appendChild(r);
+  const g = el("div"); g.appendChild(el("b", "", gauche)); t.appendChild(g); t.appendChild(el("span", "", droite)); return t;
+}
+
+/* ---------- Service d'enregistrement des équipes ---------- */
+async function jetonEcriture() {
+  const mdp = memo("motdepasse"); if (!mdp) return null;
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(mdp), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode("set-nba-ecriture"), iterations: 200000 }, base, 256);
+  return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+async function lireSaisies() {
+  const jeton = await jetonEcriture();
+  if (!jeton) { SERVICE = "absent"; return; }
+  try {
+    const r = await fetch("api/equipes", { headers: { Authorization: "Bearer " + jeton }, cache: "no-store" });
+    if (r.status === 401) { SERVICE = "refuse"; return; }
+    if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) { SERVICE = "absent"; return; }
+    SAISIES = await r.json(); SERVICE = "ok";
+  } catch (e) { SERVICE = "absent"; }
+}
+let avertissementRecalcul = "";
+async function enregistrer(c, liste) {
+  liste = sansVieillesEquipes(c, liste);       // ménage : les vieilles équipes ne bloquent plus de cartes
+  const jeton = await jetonEcriture();
+  if (!jeton) throw new Error("mot de passe absent");
+  const r = await fetch("api/equipes?compte=" + encodeURIComponent(c.alias), {
+    method: "PUT", headers: { Authorization: "Bearer " + jeton, "content-type": "application/json" }, body: JSON.stringify(liste) });
+  if (!r.ok) throw new Error(r.status === 401 ? "mot de passe refusé" : "erreur " + r.status);
+  SAISIES = SAISIES || {}; SAISIES[c.alias] = liste;
+  const rep = await r.json().catch(() => ({}));
+  if (rep.recalcul) { memo("recalcul", { depuis: Date.now(), avant: D.calcule_le, compte: c.alias }); surveiller(); }
+  else if (rep.raison) avertissementRecalcul = "⚠️ Recalcul automatique non lancé : " + rep.raison + ". L'équipe est bien enregistrée ; elle sera prise en compte au prochain passage.";
+}
+
+/* ---------- Recalcul déclenché par un enregistrement : on attend le nouveau calcul ---------- */
+let minuterie = null;
+function bandeauRecalcul() {
+  const ancien = document.getElementById("recalcul"); if (ancien) ancien.remove();
+  const r = memo("recalcul"); if (!r || !D) return;
+  const minutes = Math.floor((Date.now() - r.depuis) / 60000);
+  const b = el("div", "recalcul"); b.id = "recalcul";
+  b.appendChild(el("span", "roue"));
+  b.appendChild(el("span", "", "Recalcul en cours pour " + r.compte + " (" + (minutes < 1 ? "moins d'une minute" : minutes + " min") + ", environ 3 à 4 min en tout)…"));
+  const v = document.getElementById("vue"); v.parentNode.insertBefore(b, v);
+}
+async function surveiller() {
+  clearTimeout(minuterie);
+  const r = memo("recalcul"); if (!r) return;
+  if (Date.now() - r.depuis > 12 * 60000) {
+    memo("recalcul", null); bandeauRecalcul(); flash = "⚠️ Le recalcul n'est pas arrivé : il se fera au prochain passage planifié."; afficher(); return;
+  }
+  bandeauRecalcul();
+  try {
+    const nouveau = await lireDonnees();
+    // Un calcul commencé après l'enregistrement, et non un passage publié entre-temps (qui n'a pas vu l'équipe)
+    if (nouveau && Date.parse(nouveau.calcule_le) > r.depuis) {
+      memo("recalcul", null); flash = "✓ Recalcul terminé : conseils et équipes à jour."; SAISIES = null;
+      await demarrer(nouveau); return;
+    }
+  } catch (e) { /* réseau : on réessaie */ }
+  minuterie = setTimeout(surveiller, 20000);
+}
+async function lireDonnees() {
+  const clair = await fetch("donnees.json", { cache: "no-store" });
+  if (clair.ok && (clair.headers.get("content-type") || "").includes("json")) return clair.json();
+  const rep = await fetch("donnees.chiffrees.json", { cache: "no-store" });
+  if (!rep.ok) return null;
+  const mdp = memo("motdepasse"); if (!mdp) return null;
+  return dechiffrer(await rep.json(), mdp);
+}
+function listeSaisie(c) {
+  if (SAISIES) return SAISIES[c.alias] || [];
+  return (c.equipes || []).map(e => ({ id: e.id, le: e.le, palier: e.palier, cible: e.cible,
+    cartes: e.cartes.map(x => ({ joueur: x.joueur, edition: x.edition, bonus: x.bonus, nom: x.nom })) }));
+}
+const nouvelId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// `fait(id, ancienne)` : appelé une fois l'équipe enregistrée (la proposition passe alors « en cours »)
+// `remplace` : identifiant d'une équipe en attente que celle-ci remplace (modifiée dans Sorare, sans coût)
+async function ajouterEquipe(c, cartes, le, fait, remplace) {
+  const st = etat(c), id = nouvelId();
+  const ancienne = remplace ? listeSaisie(c).find(e => e.id === remplace) || null : null;
+  const liste = listeSaisie(c).filter(e => e.id !== remplace).concat([{ id, le: le || new Date().toISOString().replace(/\.\d+Z$/, "Z"), palier: st.palier,
+    cible: D.cibles[st.palier], cartes: cartes.map(x => ({ joueur: x.joueur, edition: x.edition, bonus: x.bonus, nom: x.nom })) }]);
+  try { avertissementRecalcul = ""; await enregistrer(c, liste); flash = avertissementRecalcul || (ancienne ? "✓ Équipe remplacée." : "✓ Équipe en cours."); if (fait) fait(id, ancienne); }
+  catch (e) { flash = "⚠️ Enregistrement impossible (" + e.message + ")."; }
+  afficher();
+}
+// « Finalement je ne l'ai pas faite » : retire l'équipe enregistrée et remet celle qu'elle remplaçait
+async function defaireEquipe(c, id, ancienne) {
+  if (!confirm(ancienne ? "Annuler le remplacement ? Ton ancienne équipe revient dans le suivi." : "Retirer cette équipe du suivi ? (Si tu ne l'as pas faite dans Sorare.)")) return;
+  let liste = listeSaisie(c).filter(e => e.id !== id);
+  if (ancienne && !liste.some(e => e.id === ancienne.id)) liste = liste.concat([ancienne]);
+  try { await enregistrer(c, liste); flash = ancienne ? "Remplacement annulé." : "Équipe retirée."; }
+  catch (e) { flash = "⚠️ Impossible (" + e.message + ")."; }
+  afficher();
+}
+async function retirerEquipe(c, id) {
+  if (!confirm("Retirer cette équipe du suivi ? (À faire si tu l'as annulée dans Sorare.)")) return;
+  try { await enregistrer(c, listeSaisie(c).filter(e => e.id !== id)); flash = "Équipe retirée."; }
+  catch (e) { flash = "⚠️ Impossible de retirer (" + e.message + ")."; }
+  afficher();
+}
+
+/* ---------- Scène et paliers ---------- */
+function vueScene(c, z) {
+  const st = etat(c), echec = (c.tableau || []).some(s => s.etat === "FAILED");
+  // Palier échoué (4 échecs) : le compte repart du palier 1 avec 4 vies, tableau affiché remis à zéro
+  const t = echec ? (c.tableau || []).map(s => ({ ...s, etat: s.palier === 1 ? "PLAYABLE" : "LOCKED", restantes: 4, en_jeu: 0 })) : (c.tableau || []);
+  const courant = t.find(s => s.etat !== "CLAIMED" && s.etat !== "LOCKED");
+  const s = el("div", "scene");
+  s.appendChild(el("div", "badge-mode", "🔥 Hot Streak"));
+  const cons = el("div", "consigne"); cons.appendChild(document.createTextNode("Compose une équipe qui dépasse les ")); cons.appendChild(el("b", "", "◆ " + D.cibles[st.palier] + " pts")); s.appendChild(cons);
+  if (courant && !etatChoisi[c.alias]) {
+    const perdues = Math.max(0, (courant.max || 4) - courant.restantes - courant.en_jeu);
+    s.appendChild(el("div", "coeurs", "💚".repeat(courant.restantes) + "⏳".repeat(courant.en_jeu) + "🖤".repeat(perdues)));
+  }
+  z.appendChild(s);
+  if (t.length) {
+    const p = el("div", "panneau"); const g = el("div", "paliers");
+    const LOTS = { 1: "2k ess.", 2: "5k ess.", 3: "10 💎", 4: "30 💎", 5: "100 €", 6: "1 000 €" };
+    t.forEach(x => {
+      const fait = x.etat === "CLAIMED", enc = x === courant;
+      const d = el("div", "palier " + (fait ? "fait" : enc ? "encours" : "verrou"));
+      d.appendChild(el("b", "", (fait ? "✓ " : "") + x.cible)); d.appendChild(el("span", "", LOTS[x.palier])); g.appendChild(d);
+    });
+    p.appendChild(g); z.appendChild(p);
+  }
+}
+
+/* ---------- Conseil Hot Streak : un seul moteur, le plan des vies ---------- */
+const couleurPlan = p => {
+  if (!p) return "gris";
+  if ((p.annuler || []).length || (p.refaire || []).length) return "rouge";
+  const s = p.equipes.filter(e => e.ce_soir);
+  return !s.length ? (p.nb_en_jeu ? "gris" : "jaune") : s.some(e => e.fin !== e.debut) ? "bleu" : "vert";
+};
+function planAffiche(c) {
+  const ch = etatChoisi[c.alias];
+  if (ch) return { p: (c.plans || {})[ch.palier + "-" + ch.vies], manuel: true, palier: ch.palier, vies: ch.vies };
+  const lu = c.etat_lu;
+  // Plan calculé avec des équipes d'un palier déjà passé (calcul d'avant le correctif) : plan sans équipe en jeu.
+  const anciennes = new Set((c.equipes || []).filter(e => lu && e.palier && e.palier < lu.palier).map(e => e.id));
+  if (lu && c.plan && (c.plan.en_jeu || []).some(id => anciennes.has(id)) && lu.vies >= 1)
+    return { p: (c.plans || {})[lu.palier + "-" + lu.vies], manuel: false, palier: lu.palier, vies: lu.vies };
+  return { p: c.plan, manuel: false, palier: lu ? lu.palier : 1, vies: lu ? lu.vies : 4 };
+}
+const sVies = n => n + " vie" + (n > 1 ? "s" : "");
+// `mesEquipes` : dessine « Mes équipes », juste sous le message quand des équipes sont suivies, sinon après les propositions.
+function vueConseil(c, z, mesEquipes) {
+  const enHaut = equipesVisibles(c).length > 0;
+  // Plan choisi par le joueur pour ce soir (donnees/plan_impose.json)
+  if (c.plan && c.plan.impose && !etatChoisi[c.alias]) {
+    const a = el("div", "panneau"); a.appendChild(el("div", "titre-centre", "🎯 Ton plan pour ce soir"));
+    a.appendChild(el("div", "note", c.plan.impose));
+    a.appendChild(el("div", "note", "Dans Sorare, transforme tes équipes en attente pour qu'elles correspondent aux équipes ci-dessous (modification gratuite) et engage les autres, puis valide ici."));
+    z.appendChild(a);
+  }
+  // Équipes engagées dans Sorare mais pas enregistrées ici : le plan ne connaît pas leurs cartes
+  const lu = c.etat_lu || {}, suiviesEnJeu = (c.equipes || []).filter(e => e.etat !== "terminee" && (!e.palier || e.palier === lu.palier)).length;
+  if (!etatChoisi[c.alias] && (lu.engagees || 0) > suiviesEnJeu) {
+    const n = lu.engagees - suiviesEnJeu;
+    const a = el("div", "alerte");
+    a.appendChild(el("b", "", "⚠️ " + n + " équipe" + (n > 1 ? "s" : "") + " engagée" + (n > 1 ? "s" : "") + " dans Sorare, pas enregistrée" + (n > 1 ? "s" : "") + " ici"));
+    a.appendChild(el("div", "", "Ajoute-" + (n > 1 ? "les" : "la") + " avec « ＋ Ajouter une équipe avec mes cartes » : sinon le plan peut réutiliser leurs cartes et ne les surveille pas."));
+    z.appendChild(a);
+  }
+  // Garde-fous du passage (controles.py) : un plan anormal est signalé au lieu d'être présenté comme sûr
+  if ((c.controles || []).length && !etatChoisi[c.alias]) {
+    const a = el("div", "alerte"); a.appendChild(el("b", "", "⚠️ Plan à vérifier"));
+    const ul = el("ul"); c.controles.forEach(x => ul.appendChild(el("li", "", x))); a.appendChild(ul);
+    a.appendChild(el("div", "", "Ne suis pas ce plan les yeux fermés : préviens Claude avec une capture."));
+    z.appendChild(a);
+  }
+  // Opportunités du soir : cartes à 1 ou 1,5★ dont la projection monte parce qu'un titulaire de leur équipe manque
+  const opp = etatChoisi[c.alias] ? [] : (c.opportunites || []);
+  if (opp.length) {
+    const cleVues = "opp:" + c.alias + ":" + c.ce_soir, vues = new Set(memo(cleVues) || []);
+    const a = el("div", "panneau"); a.appendChild(el("div", "titre-centre", "💡 Opportunités du soir"));
+    const ul = el("ul");
+    opp.forEach(x => {
+      const qui = x.absents.map(t => t.nom + (t.statut === "OUT" ? " forfait" : " incertain, projeté absent")).join(", ");
+      const li = el("li", "", (vues.has(x.joueur) ? "" : "🆕 ") + x.nom + " (" + String(x.etoiles).replace(".", ",") + "★" + (x.bonus ? ", +" + x.bonus + " %" : "") + ", " + jourHeure(x.date).heure + ") : projeté " +
+        nb(x.projection, 0) + " pour " + nb(x.l10, 0) + " de moyenne · " + qui + (x.certain ? "" : " (à confirmer)") +
+        (x.dans_le_plan ? " · ✓ dans le plan" : " · pas dans le plan, qui fait mieux sans lui"));
+      ul.appendChild(li);
+    });
+    a.appendChild(ul);
+    a.appendChild(el("div", "note", "Le plan les compte déjà. Un titulaire seulement incertain est décoté tant que son statut n'est pas connu."));
+    z.appendChild(a);
+    memo(cleVues, opp.map(x => x.joueur));
+  }
+  // Budget d'étoiles exceptionnel en cours (semaine de Thanksgiving 2026 : 17 étoiles)
+  const special = (D.etoiles_speciales || []).find(x => x.du <= c.ce_soir && c.ce_soir <= x.au);
+  if (special) z.appendChild(el("div", "note", "🦃 " + special.etoiles + " étoiles par équipe jusqu'au soir du " +
+    fmt({ weekday: "long", day: "numeric", month: "long" }).format(new Date(special.au + "T12:00:00Z")) + " : le plan en profite, puis revient à 16."));
+  const { p, manuel, palier, vies } = planAffiche(c);
+  const b = el("div", "conseil " + couleurPlan(p));
+  b.appendChild(el("div", "sur", manuel ? "Le plan · état choisi à la main" : "Le plan · état Sorare de " + fmt({ hour: "2-digit", minute: "2-digit" }).format(new Date(D.calcule_le))));
+  if (!p && manuel) {
+    b.appendChild(el("div", "action", "Palier non calculé"));
+    b.appendChild(el("div", "detail", "Seul le palier lu dans Sorare est calculé. Reviens à l'état lu, ou attends le prochain passage."));
+    z.appendChild(b);
+    const q = el("div", "panneau"); const d = choixEtat(c, palier, Math.max(1, vies)); d.open = true; q.appendChild(d); z.appendChild(q);
+    mesEquipes();
+    return;
+  }
+  if (!p) {
+    b.appendChild(el("div", "action", "Tout est en jeu"));
+    b.appendChild(el("div", "detail", "Aucune vie libre et aucune équipe saisie à changer : rien à faire ce soir."));
+    z.appendChild(b);
+    const q = el("div", "panneau");
+    q.appendChild(el("div", "note", "État lu dans Sorare au dernier passage (" + fmt({ weekday: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(D.calcule_le)) +
+      "). Si tu as annulé une équipe ou perdu une vie depuis, indique tes vies libres ici :"));
+    const d = choixEtat(c, palier, Math.max(1, vies)); d.open = true; q.appendChild(d); z.appendChild(q);
+    mesEquipes();
+    return;
+  }
+  const liste = listeSaisie(c), ids = new Set(liste.map(e => e.id));
+  const annuler = p.annuler || [], refaire = p.refaire || [];
+  // Une équipe du plan absente de la liste : changée ailleurs, sauf si c'est une de celles que le plan voulait annuler ou remplacer
+  const perime = !manuel && (p.en_jeu || []).some(id => !ids.has(id) && !annuler.includes(id) && !refaire.includes(id));
+  const changer = !manuel && annuler.length + refaire.length > 0 && !perime;
+  const ceSoir = p.equipes.filter(e => e.ce_soir);
+  // Suivi des propositions depuis ce calcul (remis à zéro par le calcul suivant), clés « p<i> » (plan) et « r<i> » (option rapide) :
+  // - faites : clé -> { id de l'équipe enregistrée, équipe remplacée } ; une équipe enregistrée avec les mêmes cartes compte aussi
+  // - gardees : propositions de remplacement refusées et équipes à annuler que le joueur garde
+  const cleFaites = "faites2:" + c.alias + ":" + D.calcule_le, cleGardees = "gardees:" + c.alias + ":" + D.calcule_le;
+  const faitesMemo = memo(cleFaites) || {}, gardees = memo(cleGardees) || [];
+  const marquer = cle => (id, ancienne) => memo(cleFaites, { ...(memo(cleFaites) || {}), [cle]: { id, ancienne } });
+  const basculer = (cles, oui) => () => { cles = [].concat(cles).filter(Boolean); const g2 = (memo(cleGardees) || []).filter(k => !cles.includes(k)); memo(cleGardees, oui ? g2.concat(cles) : g2); afficher(); };
+  const cleCartes = cs => cs.map(x => x.joueur + "|" + (x.edition_brute !== undefined ? x.edition_brute : x.edition)).sort().join(",");
+  const recentes = liste.filter(s => s.le > D.calcule_le);
+  const faite = (cle, l) => {
+    const m = faitesMemo[cle];
+    if (m && ids.has(m.id)) return m;
+    const k = cleCartes(l.cartes), s = recentes.find(s => cleCartes(s.cartes) === k);
+    return s ? { id: s.id, ancienne: null } : null;
+  };
+  // Équipe en attente que la proposition i remplace (dans l'ordre du plan)
+  const remplacee = i => changer && i < refaire.length ? refaire[i] : null;
+  const etats = ceSoir.map((l, i) => ({ i, f: faite("p" + i, l), gardee: gardees.includes("p" + i) }));
+  const etatsRapide = (p.rapide && p.rapide.equipes || []).map((l, i) => ({ i, f: faite("r" + i, l) }));
+  const rapideChoisi = etatsRapide.some(x => x.f), planEntame = etats.some(x => x.f);
+  const aFaire = rapideChoisi ? [] : etats.filter(x => !x.f && !x.gardee);
+  const nbFaites = etats.filter(x => x.f).length + etatsRapide.filter(x => x.f).length;
+  const annulerAFaire = changer ? annuler.filter(id => ids.has(id) && !gardees.includes(id)) : [];
+  const g = p.vies_gardees;
+  let action;
+  if (annulerAFaire.length || aFaire.some(x => remplacee(x.i) && ids.has(remplacee(x.i)))) action = "Change tes équipes en jeu";
+  else if (nbFaites && !aFaire.length) action = "C'est fait pour ce soir";
+  else if (nbFaites) action = aFaire.length + " équipe" + (aFaire.length > 1 ? "s" : "") + " encore à faire";
+  else if (aFaire.length) action = aFaire.length + " équipe" + (aFaire.length > 1 ? "s" : "") + " ce soir";
+  else action = p.nb_en_jeu ? "Garde tes équipes" : "Attendre";
+  b.appendChild(el("div", "action", action));
+  const derniere = ceSoir.reduce((m, e) => e.fin > m ? e.fin : m, "");
+  let detail;
+  if (nbFaites) detail = "✓ " + nbFaites + " équipe" + (nbFaites > 1 ? "s" : "") + " en cours" + (aFaire.length ? "" : " · nouveau plan au prochain passage");
+  else if (ceSoir.length) detail = (ceSoir.every(e => e.fin === e.debut) ? "Résultat cette nuit" : "Dernier résultat " + soirLong(derniere)) + (g ? " · " + sVies(g) + " gardée" + (g > 1 ? "s" : "") : "");
+  else detail = p.nb_en_jeu ? "Rien de plus à engager ce soir." : "Aucune équipe ne vaut sa vie ce soir : mieux vaut garder tes vies pour les prochains soirs.";
+  b.appendChild(el("div", "detail", detail));
+  const hv = !manuel && aFaire.length && heureVeille([].concat(...aFaire.map(x => ceSoir[x.i].cartes)));
+  if (hv) b.appendChild(el("div", "detail", "🔎 Absences revérifiées vers " + hv + ", 30 min avant le premier match."));
+  if (!nbFaites && !gardees.length && (ceSoir.length || p.nb_en_jeu)) {
+    const ch = el("div", "chance"); ch.appendChild(el("b", "", pct(p.chance))); ch.appendChild(el("span", "", "de passer avec ce plan")); b.appendChild(ch);
+  }
+  z.appendChild(b);
+  if (enHaut) mesEquipes();
+
+  const ref = el("div", "panneau");
+  if (perime) ref.appendChild(el("div", "note", "🔄 Tes équipes ont changé depuis ce calcul : le plan est refait au prochain passage."));
+  // Stratégie interne (budget de soirs, courbe, plafond) : non affichée, seules les équipes et leur timing comptent.
+  if (changer) {
+    const k = el("div", "arbitrage");
+    k.appendChild(el("div", "titre", "⚖️ Le plan change des équipes en jeu"));
+    k.appendChild(el("div", "note", p.chance >= p.garder_tel_quel.chance
+      ? "Ta chance de passer le palier monte de " + pct(p.garder_tel_quel.chance) + " à " + pct(p.chance) + " si tu suis tout."
+      : "Ta chance de passer le palier ce cycle-ci baisse un peu (" + pct(p.garder_tel_quel.chance) + " → " + pct(p.chance) + "), mais tu gardes " +
+        (g ? sVies(g) + " pour les prochains soirs" : "de meilleures cartes pour la suite") + " : ça rapporte plus sur le set."));
+    k.appendChild(el("div", "note", "À chaque proposition, choisis « Remplacer » ou « Garder » : tes équipes en cours sont mises à jour aussitôt."));
+    // Équipes en cours à annuler : une décision chacune
+    annuler.filter(id => ids.has(id)).forEach(id => {
+      const ligne = el("div", "panneau"); ligne.style.background = "var(--panneau-2)"; ligne.style.marginTop = "8px";
+      if (gardees.includes(id)) {
+        ligne.appendChild(el("div", "note", "✓ Tu gardes ton équipe " + (p.noms[id] || "") + "."));
+        const r = el("button", "lien-texte", "Revoir"); r.onclick = basculer(id, false); ligne.appendChild(r);
+      } else {
+        ligne.appendChild(el("div", "note", "✖ Proposition : annuler ton équipe " + (p.noms[id] || "") + " (la vie reste perdue, ses cartes se libèrent pour une équipe ci-dessous)."));
+        if (SERVICE === "ok") {
+          const a = el("div", "actions");
+          const oui = el("button", "bouton plein", "Annulée dans Sorare");
+          oui.onclick = async () => {
+            try { await enregistrer(c, listeSaisie(c).filter(e => e.id !== id)); flash = "✓ Équipe annulée."; }
+            catch (e) { flash = "⚠️ Impossible (" + e.message + ")."; }
+            afficher();
+          };
+          const non = el("button", "bouton", "Garder"); non.onclick = basculer(id, true);
+          a.appendChild(oui); a.appendChild(non); ligne.appendChild(a);
+        }
+      }
+      k.appendChild(ligne);
+    });
+    ref.appendChild(k);
+  }
+  z.appendChild(ref);
+  let dernier = ref;
+  if (aFaire.length) {
+    const t = el("div", "panneau"); const h = el("div", "entete");
+    h.appendChild(el("h2", "", "➕ À faire ce soir dans Sorare"));
+    h.appendChild(el("span", "info", aFaire.length + " équipe" + (aFaire.length > 1 ? "s" : "")));
+    t.appendChild(h);
+    t.appendChild(el("div", "note", "Une fois faite dans Sorare, touche « Je l'ai faite » : elle passe en cours."));
+    z.appendChild(t); dernier = t;
+  }
+  etats.forEach(x => {
+    const l = ceSoir[x.i], rem = remplacee(x.i), nomRem = rem ? (p.noms[rem] || "") : "";
+    let q;
+    if (x.f) q = panneauTraite(c, "✓ Équipe " + (ceSoir.length > 1 ? x.i + 1 + " " : "") + "en cours" + (x.f.ancienne ? " (remplace " + nomRem + ")" : ""), "Finalement, je ne l'ai pas faite", () => defaireEquipe(c, x.f.id, x.f.ancienne));
+    else if (x.gardee) q = panneauTraite(c, "✓ Tu gardes ton équipe " + nomRem + ".", "Revoir la proposition", basculer(["p" + x.i, rem], false));
+    else if (rapideChoisi) return;
+    else q = panneauEquipe(c, l, x.i, ceSoir.length, palier, { fait: marquer("p" + x.i), remplace: rem && ids.has(rem) ? rem : null, garder: basculer(["p" + x.i, rem], true) });
+    z.appendChild(q); dernier = q;
+  });
+  // Équipes des soirs suivants : intentions recalculées à chaque passage, non affichées (elles apparaîtront le soir venu).
+  if (p.rapide && !planEntame) {
+    const d = el("details"); d.appendChild(el("summary", "", "⚡ Option rapide : " + pct(p.rapide.chance) + ", tout résolu cette nuit"));
+    if (rapideChoisi) d.open = true;
+    etatsRapide.forEach(x => d.appendChild(x.f
+      ? panneauTraite(c, "✓ Équipe rapide " + (x.i + 1) + " en cours", "Finalement, je ne l'ai pas faite", () => defaireEquipe(c, x.f.id, x.f.ancienne))
+      : panneauEquipe(c, p.rapide.equipes[x.i], x.i, p.rapide.equipes.length, palier, { fait: marquer("r" + x.i) })));
+    dernier.appendChild(d);
+  }
+  const lien = el("a", "lien-texte", "Comment l'assistant décide"); lien.href = "comment.html"; lien.style.display = "inline-block"; dernier.appendChild(lien);
+  const eng = c.engages || {};
+  if (eng.reconnus && eng.reconnus.length) dernier.appendChild(el("div", "note", "🔒 Écartés (engages.yaml) : " + eng.reconnus.join(", ")));
+  dernier.appendChild(choixEtat(c, palier, Math.max(1, vies)));
+  if (!enHaut) mesEquipes();
+}
+// Proposition déjà traitée : une ligne, et de quoi revenir en arrière
+function panneauTraite(c, texte, lienTexte, action) {
+  const q = el("div", "panneau");
+  q.appendChild(el("div", "ok", texte));
+  if (SERVICE === "ok") { const r = el("button", "lien-texte", lienTexte); r.onclick = action; q.appendChild(r); }
+  return q;
+}
+// `o` : { fait(id, ancienne), remplace : id de l'équipe en attente qu'elle remplacerait, garder() : refuser le remplacement }
+function panneauEquipe(c, l, i, n, palier, o) {
+  const q = el("div", "panneau");
+  q.appendChild(el("div", "titre-centre", (n > 1 ? "Équipe " + (i + 1) + " · " : "Équipe · ") + pct(l.q) + " · " + (l.fin === l.debut ? "résultat cette nuit" : "résultat " + soirLong(l.fin))));
+  q.appendChild(rangeeCartes(l.cartes.map(x => ({ ...x, joue: false })), { projete: true }));
+  q.appendChild(barreTotal(l.total, D.cibles[palier], nb(l.total, 0) + " pts", etoiles(l.etoiles) + " / " + (l.etoiles_max || 16) + " · cible " + D.cibles[palier]));
+  // Joueur déjà dans une équipe en jeu : c'est une autre carte de lui (le compte en a plusieurs)
+  const enJeu = new Set((c.equipes || []).filter(e => e.etat !== "terminee" && e.id !== o.remplace).flatMap(e => e.cartes.map(x => x.joueur)));
+  const doubles = l.cartes.filter(x => enJeu.has(x.joueur)).map(x => x.nom.split(" ").slice(-1)[0]);
+  if (doubles.length) q.appendChild(el("div", "note", "🃏 " + doubles.join(", ") + " : ta 2e carte" + (doubles.length > 1 ? "s" : "") + " (l'autre est déjà en jeu)."));
+  // Remplaçant dont la projection suppose l'absence d'un titulaire encore incertain (cas Towns / Drummond)
+  l.cartes.filter(x => x.depend_de).forEach(x => {
+    const d = x.depend_de, nom = x.nom.split(" ").slice(-1)[0];
+    q.appendChild(el("div", "note", "⚠️ " + nom + " : projection gonflée par l'absence possible de " + d.nom + " (incertain). " + (d.decote
+      ? "Compté " + nb(x.points, 0) + " au lieu de " + nb(d.projection_pleine, 0) + " : son statut tombera après que l'équipe se sera figée."
+      : "Compté " + nb(d.projection_pleine, 0) + " : son match ouvre le soir, la veille 30 min avant revérifie et change l'équipe si " + d.nom.split(" ").slice(-1)[0] + " joue.")));
+  });
+  if (o.remplace) q.appendChild(el("div", "verdict modifier", "✏️ Proposition : remplacer ton équipe en attente " + (((c.plan || {}).noms || {})[o.remplace] || "") +
+    " par celle-ci (modification gratuite dans Sorare, avant son premier match)."));
+  if (SERVICE === "ok") {
+    const a = el("div", "actions");
+    const cartes = l.cartes.map(x => ({ joueur: x.joueur, edition: x.edition_brute, bonus: x.bonus_brut, nom: x.nom }));
+    const oui = el("button", "bouton plein", o.remplace ? "✏️ Remplacer" : "✓ Je l'ai faite");
+    oui.onclick = () => ajouterEquipe(c, cartes, null, o.fait, o.remplace);
+    a.appendChild(oui);
+    if (o.remplace) { const non = el("button", "bouton", "Garder la mienne"); non.onclick = o.garder; a.appendChild(non); }
+    else { const autre = el("button", "bouton", "J'en ai fait une autre"); autre.onclick = () => ouvrirSelection(c, o.fait, null); a.appendChild(autre); }
+    q.appendChild(a);
+  }
+  return q;
+}
+function choixEtat(c, palier, vies) {
+  const d = el("details"); d.appendChild(el("summary", "", "🎚️ Changer le palier ou les vies"));
+  d.appendChild(el("div", "etiquette", "Palier"));
+  const cp = el("div", "choix");
+  [1, 2, 3, 4, 5, 6].forEach(x => { const bt = el("button", "", String(x)); bt.setAttribute("aria-pressed", x === palier); bt.onclick = () => choisir(c, x, vies); cp.appendChild(bt); });
+  d.appendChild(cp); d.appendChild(el("div", "etiquette", "Vies libres"));
+  const cv = el("div", "choix vies");
+  [1, 2, 3, 4].forEach(x => { const bt = el("button", "", String(x)); bt.setAttribute("aria-pressed", x === vies); bt.onclick = () => choisir(c, palier, x); cv.appendChild(bt); });
+  d.appendChild(cv);
+  if (etatChoisi[c.alias]) { const r = el("button", "lien-texte", "Revenir à l'état lu dans Sorare"); r.onclick = () => { delete etatChoisi[c.alias]; memo("etat:" + c.alias, null); afficher(); }; d.appendChild(r); d.open = true; }
+  return d;
+}
+function choisir(c, palier, vies) { etatChoisi[c.alias] = { palier, vies }; memo("etat:" + c.alias, etatChoisi[c.alias]); afficher(); }
+
+/* ---------- Mes équipes, comme dans le jeu ---------- */
+// Seulement le palier en cours (les équipes d'un palier passé n'existent plus dans Sorare), et pas les vieilles
+// équipes terminées que le calcul a déjà oubliées.
+// Heure de la veille de dernière minute d'une équipe : 30 min avant son premier match (veille.py), si elle est à venir
+function heureVeille(cartes) {
+  const d = cartes.map(x => x.date).filter(Boolean).sort()[0];
+  if (!d) return null;
+  const t = new Date(Date.parse(d) - 30 * 60000);
+  return t > new Date() ? fmt({ hour: "2-digit", minute: "2-digit" }).format(t) : null;
+}
+function equipesVisibles(c) {
+  const suivies = {}; (c.equipes || []).forEach(e => suivies[e.id] = e);
+  const palierCourant = etat(c).palier;
+  // Palier en cours seulement : une équipe d'un autre palier (franchi, ou quitté après 4 échecs) n'existe plus
+  return listeSaisie(c).filter(s => (!s.palier || s.palier === palierCourant) && (suivies[s.id] || s.le > D.calcule_le));
+}
+// Équipes dont les cartes sont vraiment bloquées : visibles, et en jeu (ou enregistrées depuis le dernier calcul)
+function equipesBloquantes(c) {
+  const suivies = {}; (c.equipes || []).forEach(e => suivies[e.id] = e);
+  return equipesVisibles(c).filter(s => !suivies[s.id] || suivies[s.id].etat !== "terminee");
+}
+// Liste à enregistrer : sans les équipes oubliées par le calcul ni celles d'un autre palier que celui lu dans Sorare
+function sansVieillesEquipes(c, liste) {
+  const suivies = {}; (c.equipes || []).forEach(e => suivies[e.id] = e);
+  const palierLu = (c.etat_lu || {}).palier;
+  // une équipe enregistrée depuis le dernier calcul est toujours gardée (le calcul ne l'a pas encore vue)
+  return liste.filter(s => s.le > D.calcule_le || ((!s.palier || !palierLu || s.palier === palierLu) && suivies[s.id]));
+}
+function vueEquipes(c, z) {
+  const suivies = {}; (c.equipes || []).forEach(e => suivies[e.id] = e);
+  const liste = equipesVisibles(c);
+  const { p: plan, manuel } = planAffiche(c);
+  const verdict = id => {
+    if (manuel || !plan || !(plan.en_jeu || []).includes(id) || (memo("gardees:" + c.alias + ":" + D.calcule_le) || []).includes(id)) return null;
+    if ((plan.annuler || []).includes(id)) return ["annuler", "✖ À annuler : ses cartes servent mieux dans une nouvelle équipe (la vie reste perdue)"];
+    if ((plan.refaire || []).includes(id)) return ["modifier", "✏️ Le plan propose de la remplacer : choisis « Remplacer » ou « Garder la mienne » plus bas"];
+    return ["garder", "✓ À garder telle quelle"];
+  };
+  const galerie = {}; (c.galerie || []).forEach(g => galerie[g.joueur + "|" + g.edition] = g);
+  const p = el("div", "panneau"); p.id = "mes-equipes";
+  const h = el("div", "entete"); h.appendChild(el("h2", "", "Mes équipes"));
+  h.appendChild(el("span", "info", liste.length ? liste.length + " suivie" + (liste.length > 1 ? "s" : "") : "")); p.appendChild(h);
+  if (flash) { p.appendChild(el("div", flash.startsWith("⚠️") ? "alerte" : "ok", flash)); flash = ""; }
+  if (!liste.length) p.appendChild(el("div", "note",
+    SERVICE === "ok" ? "Aucune équipe enregistrée. Touche « Je l'ai faite » sous le conseil, ou ajoute la tienne avec tes cartes."
+    : SERVICE === "refuse" ? "Mot de passe refusé par le service : recharge la page." : "La saisie des équipes n'est disponible que sur la page en ligne."));
+  const ordre = { en_cours: 0, en_attente: 1, nouvelle: 2, terminee: 3 };
+  liste.slice().sort((a, b) => ordre[(suivies[a.id] || { etat: "nouvelle" }).etat] - ordre[(suivies[b.id] || { etat: "nouvelle" }).etat]).forEach(s => {
+    const e = suivies[s.id], et = e ? e.etat : "nouvelle";
+    const bloc = el("div", "panneau"); bloc.style.background = "var(--panneau-2)"; bloc.style.marginTop = "10px";
+    const lib = { en_cours: "En cours", en_attente: "En attente", terminee: e && e.reussie ? "Réussie 🎉" : "Échouée", nouvelle: "En cours" }[et];
+    bloc.appendChild(el("div", "titre-centre", "")).appendChild(el("span", "etiquette-etat " + (et === "terminee" && !(e && e.reussie) ? "echouee" : et === "nouvelle" ? "en_cours" : et), lib));
+    const cartes = e ? e.cartes : s.cartes.map(x => ({ ...(galerie[x.joueur + "|" + x.edition] || {}), ...x, joue: false, date: null }));
+    bloc.appendChild(rangeeCartes(cartes, {}));
+    if (e) {
+      bloc.appendChild(barreTotal(e.total, e.cible, nb(e.total, 1) + " pts",
+        e.etat === "terminee" ? (e.reussie ? "cible atteinte" : "cible manquée") : "cible à " + nb(e.reste, 0) + " pts"));
+      const sl = el("div", "sous-ligne");
+      if (e.etat !== "terminee") { const g = el("span"); g.appendChild(document.createTextNode("Chance de passer ")); g.appendChild(el("b", "", pct(e.q))); sl.appendChild(g); }
+      sl.appendChild(el("span", "", "palier " + (s.palier || "?") + " · engagée " + quand(s.le)));
+      bloc.appendChild(sl);
+    } else bloc.appendChild(el("div", "note", "Suivie dès le prochain passage : scores, chance de passer, joueurs écartés des conseils."));
+    // Blessure ou absence annoncée d'un joueur pas encore joué : à voir avant que l'équipe ne se fige
+    const touches = e && et !== "terminee" ? e.cartes.filter(x => !x.joue && (x.statut || x.depend_de)) : [];
+    if (touches.length) {
+      const motif = x => !x.statut ? "projection gonflée par l'absence possible de " + x.depend_de.nom + " (incertain)"
+        : x.statut === "OUT" ? "forfait" : x.statut === "ZERO" ? "projeté à 0, sans doute absent" : "incertain (" + x.statut.toLowerCase() + ")";
+      const debut = e.cartes.filter(x => x.date).map(x => x.date).sort()[0];
+      const a = el("div", "verdict annuler", "⚠️ " + touches.map(x => x.nom + " : " + motif(x)).join(" · "));
+      a.appendChild(el("div", "", et === "en_attente"
+        ? "Tu peux encore la modifier dans Sorare jusqu'au premier match de l'équipe" + (debut ? " (" + jourHeure(debut).jour.toLowerCase() + " " + jourHeure(debut).heure + ")" : "") + "."
+        : "L'équipe est figée depuis son premier match : rien à faire."));
+      a.lastChild.style.fontWeight = "600"; a.lastChild.style.marginTop = "4px";
+      bloc.appendChild(a);
+    }
+    const hv = et === "en_attente" && e && heureVeille(e.cartes);
+    if (hv) bloc.appendChild(el("div", "note", "🔎 Absences revérifiées vers " + hv + ", 30 min avant qu'elle se fige."));
+    const v = et !== "terminee" && verdict(s.id);
+    if (v) bloc.appendChild(el("div", "verdict " + v[0], v[1]));
+    if (SERVICE === "ok" && e && e.cartes.some(x => x.joue)) {
+      const d = el("details"); d.appendChild(el("summary", "", "Un score ne correspond pas à Sorare ?"));
+      d.appendChild(el("div", "note", "Si Sorare compte le prochain match d'un joueur et pas celui affiché ici, touche son nom :"));
+      e.cartes.filter(x => x.joue).forEach(x => { const bt = el("button", "lien-texte", x.nom + " (" + nb(x.points, 0) + " pts) : son match compte plus tard");
+        bt.onclick = () => reporterCarte(c, s.id, x.joueur); d.appendChild(bt); d.appendChild(el("br")); });
+      bloc.appendChild(d);
+    }
+    if (SERVICE === "ok") { const rt = el("button", "lien-texte", "Retirer cette équipe"); rt.onclick = () => retirerEquipe(c, s.id); bloc.appendChild(rt); }
+    p.appendChild(bloc);
+  });
+  if (SERVICE === "ok") { const a = el("button", "bouton", "＋ Ajouter une équipe avec mes cartes"); a.style.width = "100%"; a.style.marginTop = "10px"; a.onclick = () => ouvrirSelection(c, null); p.appendChild(a); }
+  z.appendChild(p);
+}
+
+/* ---------- Arbitrage : garder, annuler ou refaire ---------- */
+/* ---------- Corriger le match compté d'une carte ---------- */
+async function reporterCarte(c, idEquipe, joueur) {
+  const liste = listeSaisie(c).map(e => e.id !== idEquipe ? e : { ...e, cartes: e.cartes.map(x => x.joueur !== joueur ? x
+    : { ...x, apres: new Date().toISOString().replace(/\.\d+Z$/, "Z") }) });
+  try { await enregistrer(c, liste); flash = "✓ Corrigé : cette carte comptera sur son prochain match."; }
+  catch (e) { flash = "⚠️ Correction impossible (" + e.message + ")."; }
+  afficher();
+}
+
+/* ---------- Composer une équipe avec sa galerie ---------- */
+function ouvrirSelection(c, fait, remplace) {
+  const galerie = c.galerie || [], prises = [];
+  const engagees = {};
+  equipesBloquantes(c).forEach(e => e.cartes.forEach(x => { const k = x.joueur + "|" + x.edition; engagees[k] = (engagees[k] || 0) + 1; }));
+  let filtre = "", bonusSeul = false, mini = 0;
+  const v = el("div", "voile");
+  const barre = el("div", "barre"); barre.appendChild(el("h3", "", "Compose ton équipe")); const compteur = el("div", "compteur"); barre.appendChild(compteur); v.appendChild(barre);
+  const choisies = el("div", "choisies"); v.appendChild(choisies);
+  const rech = el("input"); rech.type = "search"; rech.placeholder = "Rechercher un joueur"; rech.oninput = () => { filtre = rech.value.toLowerCase(); dessiner(); }; v.appendChild(rech);
+  const f = el("div", "filtres");
+  const filtreBouton = (txt, act) => { const b = el("button", "", txt); b.onclick = () => { act(b); dessiner(); }; f.appendChild(b); return b; };
+  filtreBouton("✨ Bonus", b => { bonusSeul = !bonusSeul; b.setAttribute("aria-pressed", bonusSeul); });
+  const niveaux = [];
+  [0, 3, 4].forEach(n => { const b = filtreBouton(n ? n + " ★ et +" : "Toutes", () => { mini = n; niveaux.forEach(x => x.setAttribute("aria-pressed", x === b)); }); niveaux.push(b); });
+  niveaux[0].setAttribute("aria-pressed", true);
+  v.appendChild(f);
+  // Jour où l'équipe a été engagée dans Sorare : chaque carte compte sur le premier match de son joueur après
+  let engagee = null;      // null : maintenant ; sinon un nombre de jours en arrière (8 h du matin, heure de Paris)
+  const jours = el("div", "filtres"); jours.appendChild(el("span", "compteur", "Engagée :"));
+  const boutonsJour = [];
+  [[null, "maintenant"], [1, "hier"], [2, "avant-hier"], [3, "il y a 3 j"], [4, "il y a 4 j"]].forEach(([n, txt]) => {
+    const b = el("button", "", txt); b.setAttribute("aria-pressed", n === null);
+    b.onclick = () => { engagee = n; boutonsJour.forEach(x => x.setAttribute("aria-pressed", x === b)); dessiner(); };
+    boutonsJour.push(b); jours.appendChild(b);
+  });
+  v.appendChild(jours);
+  const dateEngagement = () => {
+    if (engagee === null) return null;
+    const d = new Date(Date.now() - engagee * 864e5);
+    const jour = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    return jour + "T07:00:00Z";      // 8 h à Paris (heure d'hiver) : les matchs du soir de ce jour comptent
+  };
+  const grille = el("div", "grille"); v.appendChild(grille);
+  const bas = el("div", "bas"); const annuler = el("button", "bouton", "Annuler"); const valider = el("button", "bouton plein", "Enregistrer l'équipe");
+  bas.appendChild(annuler); bas.appendChild(valider); v.appendChild(bas);
+  annuler.onclick = () => { v.remove(); document.body.style.overflow = ""; };
+  valider.onclick = async () => { v.remove(); document.body.style.overflow = ""; await ajouterEquipe(c, prises, dateEngagement(), fait, remplace); };
+  function dessiner() {
+    const somme = prises.reduce((s, x) => s + x.etoiles, 0), max = c.etoiles_max || 16;   // 17 la semaine de Thanksgiving 2026
+    compteur.textContent = prises.length + " / 5 · " + nb(somme, somme % 1 ? 1 : 0) + " ★ sur " + max;
+    // Les étoiles sont recalculées en cours de set : une équipe engagée il y a quelques jours peut dépasser 16 ★
+    // aujourd'hui. Le plafond n'est donc imposé qu'aux équipes engagées maintenant.
+    const trop = somme > max && engagee === null;
+    compteur.style.color = trop ? "var(--rouge)" : "";
+    compteur.textContent += somme > max && engagee !== null ? " (étoiles recalculées depuis : accepté)" : "";
+    valider.disabled = prises.length !== 5 || trop;
+    choisies.replaceChildren();
+    for (let i = 0; i < 5; i++) {
+      if (prises[i]) { const k = carteJeu(prises[i], { score: false, nom: true }); k.onclick = () => { prises.splice(i, 1); dessiner(); }; choisies.appendChild(k); }
+      else choisies.appendChild(el("div", "vide-case"));
+    }
+    grille.replaceChildren();
+    galerie.filter(g => (!filtre || g.nom.toLowerCase().includes(filtre)) && (!bonusSeul || g.bonus > 1) && g.etoiles >= mini).slice(0, 200).forEach(g => {
+      const k = carteJeu(g, { nom: true, score: false });
+      const cle = g.joueur + "|" + g.edition, dispo = g.nombre - (engagees[cle] || 0);
+      if (prises.some(x => x.joueur === g.joueur && x.edition === g.edition)) k.classList.add("prise");
+      else if (dispo <= 0) k.classList.add("engagee");
+      k.appendChild(el("div", "nom-carte", etoiles(g.etoiles) + (dispo <= 0 ? " · en jeu" : "")));
+      k.onclick = () => {
+        const i = prises.findIndex(x => x.joueur === g.joueur && x.edition === g.edition);
+        if (i >= 0) prises.splice(i, 1);
+        else if (prises.length < 5 && !prises.some(x => x.joueur === g.joueur)) prises.push(g);
+        dessiner();
+      };
+      grille.appendChild(k);
+    });
+  }
+  document.body.appendChild(v); document.body.style.overflow = "hidden"; dessiner();
+}
+
+/* ---------- Squad, joueur du jour, bilan ---------- */
+// Conseil d'achat d'un pack or (calcul du lundi) : affiché seulement quand il vaut la peine
+function vuePack(c, z) {
+  if (!c.pack_or || !c.pack_or.conseil) return;
+  const p = el("div", "panneau");
+  p.appendChild(el("div", "titre-centre", "🎁 Achète un pack or"));
+  p.appendChild(el("div", "note", "Dès que tu as 50 gemmes : les grosses cartes qu'il peut donner valent plus pour ce compte que les gemmes gardées."));
+  z.appendChild(p);
+}
+function vueSquad(c, z) {
+  const s = c.squad; if (!s) return;
+  const p = el("div", "panneau");
+  const h = el("div", "entete"); h.appendChild(el("h2", "", "👥 Squad")); h.appendChild(el("span", "info", soirLong(s.journee))); p.appendChild(h);
+  p.appendChild(rangeeCartes(s.cartes.map(x => ({ ...x, joue: false })), { projete: true }));
+  p.appendChild(barreTotal(s.total, 250, nb(s.total, 0) + " pts attendus", etoiles(s.etoiles) + " / " + (s.etoiles_max || 16)));
+  p.appendChild(el("div", "note", "Meilleur total attendu de la journée (8 h → 8 h). Indépendant du Hot Streak : mêmes cartes possibles."));
+  z.appendChild(p);
+}
+function vueDefi(c, z) {
+  const liste = c.defi || []; if (!liste.length) return;
+  const x = liste[0];
+  const p = el("div", "panneau");
+  const h = el("div", "entete"); h.appendChild(el("h2", "", "🎯 Joueur du jour")); h.appendChild(el("span", "info", "défi +7 · 2 000 essences")); p.appendChild(h);
+  const g = el("div", "defi");
+  g.appendChild(carteJeu({ nom: x.nom, photo: x.photo }, { score: false }));
+  const m = el("div"); m.appendChild(el("div", "qui", x.nom)); m.appendChild(el("div", "sous", quand(x.date) + " · " + x.adversaire));
+  const pu = el("div", "puces"); [["Objectif " + nb(x.seuil) + " pts", "forte"], ["L10 " + nb(x.l10), ""], ["Projeté " + nb(x.projection, 1), ""]].forEach(([t, cl]) => pu.appendChild(el("span", "puce " + cl, t)));
+  m.appendChild(pu); g.appendChild(m);
+  const a = el("div", "anneau"); a.style.background = "conic-gradient(var(--vert) " + Math.round(360 * x.proba) + "deg, rgba(255,255,255,.08) 0)";
+  const ai = el("div"); const ab = el("div"); ab.appendChild(el("b", "", pct(x.proba))); ab.appendChild(el("span", "", "de réussir")); ai.appendChild(ab); a.appendChild(ai); g.appendChild(a);
+  p.appendChild(g);
+  if (liste.length > 1) {
+    const d = el("details"); d.appendChild(el("summary", "", "Autres candidats"));
+    liste.slice(1).forEach(y => d.appendChild(el("div", "note", y.nom + " · objectif " + nb(y.seuil) + " · projeté " + nb(y.projection, 1) + " · " + pct(y.proba))));
+    p.appendChild(d);
+  }
+  z.appendChild(p);
+}
+function vueBilan(c, z) {
+  const st = etat(c); const e = c.etats[st.palier + "-" + st.vies];
+  const p = el("div", "panneau");
+  const h = el("div", "entete"); h.appendChild(el("h2", "", "📈 D'ici la fin du set")); h.appendChild(el("span", "info", D.soirs_restants + " soirs")); p.appendChild(h);
+  const t = el("div", "tuiles");
+  [[nb(e.gemmes), "gemmes 💎"], [nb(e.euros, 1) + " €", "euros espérés"], [pct(e.palier5), "palier 5 au moins une fois"], [nb(e.essences), "essences"]]
+    .forEach(([v, l]) => { const d = el("div", "tuile"); d.appendChild(el("b", "", v)); d.appendChild(el("span", "", l)); t.appendChild(d); });
+  p.appendChild(t);
+  // Fiabilité des chances et projections à l'avance : mécanique interne, non affichée.
+  z.appendChild(p);
+}
+
+/* ---------- Valeur des cartes manquantes et des packs ---------- */
+function vueValeurCartes(c, z) {
+  const v = c.valeur_cartes; if (!v || !v.cartes) return;
+  const p = el("div", "panneau");
+  const h = el("div", "entete"); h.appendChild(el("h2", "", "🃏 Cartes qui changeraient la donne"));
+  h.appendChild(el("span", "info", "calcul du " + fmt({ day: "numeric", month: "short" }).format(new Date(v.calcule_le)))); p.appendChild(h);
+  p.appendChild(el("div", "note", "Gain espéré d'ici la fin du set si ce joueur rejoignait la galerie (carte standard)."));
+  v.cartes.slice(0, 6).forEach(k => {
+    const l = el("div", "ligne-valeur");
+    l.appendChild(el("span", "", k.nom + " · " + etoiles(k.etoiles) + " · " + nb(k.projection, 0) + " pts"));
+    l.appendChild(el("b", "", "+" + nb(k.valeur, 2) + " €")); p.appendChild(l);
+  });
+  const a = v.achats || {};
+  p.appendChild(el("div", "note", "Packs pour ce compte : " + Object.keys(a).map(n => n + " ≈ " + nb(a[n].valeur, 2) + " €").join(" · ") +
+    ". Une gemme vaut ici ≈ " + nb(v.valeur_gemme, 3) + " € : les grosses cartes sont trop rares dans les packs pour peser."));
+  z.appendChild(p);
+}
+
+/* ---------- Page ---------- */
+function afficher() {
+  const ong = document.getElementById("onglets"); ong.replaceChildren();
+  D.comptes.forEach((c, i) => {
+    const teinte = couleurPlan(planAffiche(c).p);
+    const b = el("button"); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", i === compte);
+    const pt = el("span", "point"); pt.style.background = "var(--" + { vert: "vert", bleu: "bleu", jaune: "jaune", rouge: "rouge", gris: "pale" }[teinte] + ")"; b.appendChild(pt);
+    b.appendChild(document.createTextNode(c.alias));
+    b.onclick = () => { compte = i; memo("onglet", i); afficher(); window.scrollTo({ top: 0 }); };
+    ong.appendChild(b);
+  });
+  const c = D.comptes[compte], z = document.getElementById("vue"); z.replaceChildren();
+  vueScene(c, z); vueConseil(c, z, () => vueEquipes(c, z)); vuePack(c, z); vueSquad(c, z); vueDefi(c, z);
+  const a = el("a", "lien", "Ouvrir Sorare"); a.href = "https://sorare.com/fr/nba"; a.rel = "noopener"; z.appendChild(a);
+}
+
+/* ---------- Chargement : données en clair en local, chiffrées en ligne ---------- */
+const b64 = t => Uint8Array.from(atob(t), ch => ch.charCodeAt(0));
+async function dechiffrer(paquet, motDePasse) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(motDePasse), "PBKDF2", false, ["deriveKey"]);
+  const cle = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(paquet.sel), iterations: paquet.iterations },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(paquet.iv) }, cle, b64(paquet.donnees))));
+}
+async function demarrer(d) {
+  D = d;
+  const quandCalc = new Date(D.calcule_le), age = (Date.now() - quandCalc) / 36e5;
+  const m = document.getElementById("maj");
+  m.textContent = (age > 12 ? "⚠️ " : "") + "maj " + fmt({ weekday: "short", hour: "2-digit", minute: "2-digit" }).format(quandCalc);
+  m.classList.toggle("vieux", age > 12);
+  D.comptes.forEach(c => { const s = memo("etat:" + c.alias); if (s && (c.plans || {})[s.palier + "-" + s.vies]) etatChoisi[c.alias] = s; });
+  const o = memo("onglet"); if (o !== null && o < D.comptes.length) compte = o;
+  const pied = document.getElementById("pied");
+  pied.replaceChildren(document.createTextNode("Gemme comptée " + nb(D.valeur_gemme, 2) + " € · risque d'absence " + pct(D.absence_par_jour) + " par jour · l'outil ne soumet rien à Sorare."));
+  if (memo("motdepasse")) { const b = el("button", "lien-texte", "Oublier le mot de passe sur cet appareil"); b.onclick = () => { memo("motdepasse", null); location.reload(); }; pied.appendChild(el("br")); pied.appendChild(b); }
+  const message = flash;
+  afficher();
+  await lireSaisies();
+  flash = message;
+  afficher();
+  bandeauRecalcul();
+  if (memo("recalcul")) surveiller();
+}
+function ecranMotDePasse(paquet, message) {
+  document.getElementById("maj").textContent = "🔒 protégé";
+  const z = document.getElementById("vue"); z.replaceChildren();
+  const v = el("form", "verrou-page"); v.method = "post"; v.action = "#";
+  v.appendChild(el("div", "cadenas", "🔒")); v.appendChild(el("h2", "", "Mot de passe"));
+  v.appendChild(el("p", "", "Les données sont chiffrées. Le mot de passe reste sur cet appareil."));
+  // Identifiant fixe, discret : sans lui, Safari et le trousseau iCloud ne proposent pas d'enregistrer le mot de passe
+  const ident = el("input"); ident.type = "text"; ident.name = "username"; ident.autocomplete = "username"; ident.value = "set-nba";
+  ident.readOnly = true; ident.setAttribute("aria-hidden", "true"); ident.tabIndex = -1;
+  ident.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"; v.appendChild(ident);
+  const champ = el("input"); champ.type = "password"; champ.autocomplete = "current-password"; champ.name = "password"; champ.placeholder = "Mot de passe"; v.appendChild(champ);
+  const bouton = el("button", "bouton plein", "Ouvrir"); bouton.type = "submit"; v.appendChild(bouton);
+  const err = el("div", "erreur", message || ""); v.appendChild(err);
+  v.onsubmit = async ev => {
+    ev.preventDefault(); bouton.disabled = true; err.textContent = "";
+    try { const d = await dechiffrer(paquet, champ.value); memo("motdepasse", champ.value); demarrer(d); }
+    catch (e) { err.textContent = "Mot de passe incorrect."; bouton.disabled = false; champ.select(); }
+  };
+  z.appendChild(v); setTimeout(() => champ.focus(), 50);
+}
+async function charger() {
+  const echec = () => { document.getElementById("maj").textContent = "Données indisponibles"; document.getElementById("vue").replaceChildren(el("div", "vide", "Impossible de charger le calcul.")); };
+  try {
+    // En local, les données sont en clair. En ligne, Cloudflare peut renvoyer la page elle-même pour un fichier absent.
+    const clair = await fetch("donnees.json", { cache: "no-store" });
+    if (clair.ok && (clair.headers.get("content-type") || "").includes("json")) return demarrer(await clair.json());
+    const rep = await fetch("donnees.chiffrees.json", { cache: "no-store" });
+    if (!rep.ok) return echec();
+    const paquet = await rep.json();
+    const garde = memo("motdepasse");
+    if (garde) {
+      try { return demarrer(await dechiffrer(paquet, garde)); }
+      catch (e) { memo("motdepasse", null); return ecranMotDePasse(paquet, "Le mot de passe a changé : saisis le nouveau."); }
+    }
+    ecranMotDePasse(paquet);
+  } catch (e) { echec(); }
+}
+charger();
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
