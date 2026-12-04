@@ -10,3 +10,4 @@ donnees/brut/
 publie/
 .wrangler/
 wrangler.toml
+donnees/historique/*.sqlite*
