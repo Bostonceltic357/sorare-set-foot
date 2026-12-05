@@ -93,3 +93,17 @@ def test_categories_par_poste():
     defenseur = {"Forward": {"goals": "POSITIVE_DECISIVE_STAT", "clean_sheet_60": "DEFENDING", "fouls": "GENERAL"}}
     assert {x["joueur"]: x for x in h.analyser(brut, gardien)[1]}["buteur"]["aa_ok"] == 0
     assert {x["joueur"]: x for x in h.analyser(brut, defenseur)[1]}["buteur"]["aa_ok"] == 1
+
+
+def test_filtrer_coupes():
+    g = lambda i, date, d, e: {"id": i, "date": date, "statusTyped": "played", "homeTeam": {"slug": d},
+                                "awayTeam": {"slug": e}}
+    liste = {"ligue-1-fr": [g("a", "2024-09-01T18:00:00Z", "psg", "lens")],
+             "uefa-champions-league": [g("b", "2024-10-01T19:00:00Z", "psv", "psg"),     # club de L1 : gardé
+                                       g("c", "2024-10-01T19:00:00Z", "psv", "celtic"),  # aucun : écarté
+                                       g("d", "2025-10-01T19:00:00Z", "lens", "psv"),    # lens absent en 2025 : écarté
+                                       {"id": "e", "date": "2024-07-10T19:00:00Z", "statusTyped": "played",
+                                        "homeTeam": None, "awayTeam": {"slug": "psv"}}]}  # équipe manquante
+    out = h.filtrer_coupes(liste)
+    assert [x["id"] for x in out["uefa-champions-league"]] == ["b"]
+    assert out["uefa-europa-league"] == []

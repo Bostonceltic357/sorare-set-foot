@@ -31,9 +31,13 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
 import faisabilite as fa
-from faisabilite import Client, date_utc, lister_matchs, saison_de, uuid
+from faisabilite import Client, date_utc, saison_de, uuid
 
 LIGUES = ["ligue-1-fr", "laliga-es", "bundesliga-de", "premier-league-gb-eng"]
+# Coupes d'Europe comptées dans le set : on ne garde que les matchs où joue au moins un club des 4 ligues
+# (la même saison), ce sont ceux que le set propose et ceux qui pèsent sur la rotation de nos clubs.
+COUPES = ["uefa-champions-league", "uefa-europa-league", "uefa-europa-conference-league"]
+DEBUT_HISTORIQUE = fa.DEBUT_HISTORIQUE
 BRUT = os.path.join("donnees", "brut")
 SORTIE = os.path.join("donnees", "historique")
 DELAI_MIN = timedelta(hours=48)          # un match plus récent n'a peut-être pas encore son score définitif
@@ -64,6 +68,11 @@ Q_JOUEURS_STATS = """query($id: ID!) { football { game(id: $id) { playerGameScor
 Q_JOUEURS_DETAIL = """query($id: ID!) { football { game(id: $id) { playerGameScores { ... on PlayerGameScore {
   score allAroundScore positionTyped footballPlayer { slug }
   detailedScore { stat statValue points totalScore } } } } } }"""
+
+# Liste des matchs passés avec les équipes (complexité 357), pour filtrer les matchs de coupe.
+Q_MATCHS_PASSES = """query($c: String!, $apres: String) { football { competition(slug: $c) {
+  pastGames(first: 50, after: $apres) { pageInfo { endCursor hasNextPage }
+  nodes { id date statusTyped homeTeam { slug } awayTeam { slug } } } } } }"""
 
 # Catégorie de chaque stat, lue sur le dernier match d'un joueur (complexité 25). Elle dépend du poste :
 # clean_sheet_60 est décisif pour un gardien, AA (DEFENDING) pour un défenseur.
@@ -175,6 +184,45 @@ def attendre(secondes: float) -> None:
         time.sleep(1)
 
 
+def lister_matchs(c: Client, competition: str) -> list[dict]:
+    """Matchs passés depuis DEBUT_HISTORIQUE, du plus récent au plus ancien. La pagination de Sorare peut renvoyer
+    un match deux fois (et en sauter un autre, vu le 04/12/2026) : les doublons sont retirés ici, les trous des
+    championnats sont repérés par le rapport (aller-retour complet attendu)."""
+    matchs, vus, apres, limite = [], set(), None, date_utc(DEBUT_HISTORIQUE)
+    while True:
+        page = c.appel(Q_MATCHS_PASSES, {"c": competition, "apres": apres})["football"]["competition"]["pastGames"]
+        for g in page["nodes"]:
+            if date_utc(g["date"]) < limite:
+                return matchs
+            if g["id"] not in vus:
+                vus.add(g["id"])
+                matchs.append(g)
+        if not page["pageInfo"]["hasNextPage"]:
+            return matchs
+        apres = page["pageInfo"]["endCursor"]
+
+
+def matchs_de(chemin_db: str, competitions) -> set:
+    """Identifiants des matchs de ces compétitions dans la base construite."""
+    db = sqlite3.connect("file:%s?mode=ro" % chemin_db.replace("\\", "/"), uri=True)
+    marques = ",".join("?" * len(competitions))
+    return {r[0] for r in db.execute("SELECT id FROM matchs WHERE ligue IN (%s)" % marques, tuple(competitions))}
+
+
+def filtrer_coupes(liste: dict) -> dict:
+    """Ne garde, dans chaque coupe, que les matchs où joue un club des 4 ligues la même saison."""
+    def equipes(g):   # une équipe peut manquer (tour préliminaire pas encore tiré) : on l'ignore
+        return {(t or {}).get("slug") for t in (g.get("homeTeam"), g.get("awayTeam"))} - {None}
+
+    clubs = defaultdict(set)
+    for ligue in LIGUES:
+        for g in liste.get(ligue, []):
+            clubs[saison_de(g["date"])].update(equipes(g))
+    for coupe in COUPES:
+        liste[coupe] = [g for g in liste.get(coupe, []) if equipes(g) & clubs[saison_de(g["date"])]]
+    return liste
+
+
 def extraire_match(c: Client, gid: str) -> dict:
     jeu = lambda q: c.appel(q, {"id": gid})["football"]["game"]  # noqa: E731
     meta = jeu(Q_MATCH)
@@ -224,7 +272,7 @@ def extraire(args) -> int:
         du_set = sorted(x["slug"] for x in st["availableCompetitions"])
         if du_set != sorted(LIGUES):
             print("Attention : le set %s porte sur %s, pas sur les 4 ligues prévues." % (st["slug"], du_set))
-        liste = {ligue: lister_matchs(c, ligue) for ligue in LIGUES}
+        liste = filtrer_coupes({comp: lister_matchs(c, comp) for comp in LIGUES + COUPES})
         ecrire_atomique(os.path.join(args.brut, "liste_matchs.json.gz"),
                         {"lu_le": iso(t), "set": st["slug"], "matchs": liste})
 
@@ -457,12 +505,12 @@ def rapport(matchs: list[dict], apparitions: list[dict], bareme: dict, brut: str
     L += ["## 1. Matchs enregistrés", "", "| Ligue | " + " | ".join("%d-%02d" % (s, (s + 1) % 100) for s in saisons)
           + " |", "|---|" + "---|" * len(saisons)]
     manquants = []
-    for ligue in LIGUES:
+    for ligue in LIGUES + COUPES:
         cases = []
         for s in saisons:
             ms = par[(ligue, s)]
             equipes = sorted({m["dom"] for m in ms} | {m["ext"] for m in ms})
-            if s < courante and equipes:
+            if s < courante and equipes and ligue in LIGUES:
                 attendu = len(equipes) * (len(equipes) - 1)
                 vus = {(m["dom"], m["ext"]) for m in ms}
                 manquants += ["%s %d-%02d : %s – %s" % (ligue, s, (s + 1) % 100, d, e)
