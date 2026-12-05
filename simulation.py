@@ -111,7 +111,10 @@ def charger_cotes(sortie: str) -> dict:
 # Passage chronologique : tout ce qui est connu avant chaque match
 # --------------------------------------------------------------------------
 
-def preparer(sortie: str, competitions: tuple[str, ...]):
+def preparer(sortie: str, competitions: tuple[str, ...], absents_de: set | None = None):
+    """Passage chronologique. Par défaut, une ligne par joueur entré en jeu. `absents_de` : matchs pour lesquels
+    tout l'effectif est rendu, minutes 0 comprises (projection d'avant-match, où l'on ignore qui jouera) ; les
+    rythmes n'avancent qu'avec les minutes jouées."""
     db = sqlite3.connect("file:%s?mode=ro" % os.path.join(sortie, "historique.sqlite").replace("\\", "/"), uri=True)
     bareme = defaultdict(dict)
     for poste, stat, cat, poids in db.execute("SELECT poste, stat, categorie, poids FROM bareme"):
@@ -128,17 +131,20 @@ def preparer(sortie: str, competitions: tuple[str, ...]):
     lignes = db.execute(
         "SELECT a.match_id, m.date, m.saison, m.dom, m.ext, m.buts_dom, m.buts_ext, a.equipe, a.cote, a.joueur, "
         "a.poste, a.titulaire, a.minutes, a.aa, a.score, a.niveau, %s FROM apparitions a JOIN matchs m ON m.id = a.match_id "
-        "WHERE a.minutes > 0 AND a.equipe IS NOT NULL AND m.ligue IN (%s) ORDER BY m.date, a.match_id"
-        % (", ".join("a.s_" + s for s in stats), marques), competitions).fetchall()
+        "WHERE %s a.equipe IS NOT NULL AND m.ligue IN (%s) ORDER BY m.date, a.match_id"
+        % (", ".join("a.s_" + s for s in stats), "" if absents_de else "a.minutes > 0 AND", marques), competitions).fetchall()
+    absents_de = absents_de or set()
+    lignes = [l for l in lignes if (l[12] or 0) > 0 or l[0] in absents_de]
+    jouees = [l for l in lignes if (l[12] or 0) > 0]
 
     prior = {p: np.zeros(len(stats)) for p in POSTES}
     mins = {p: 0.0 for p in POSTES}
-    for l in lignes:
+    for l in jouees:
         if l[2] in SAISONS_AJUSTEMENT and l[10] in prior:
             prior[l[10]] += np.nan_to_num(np.array(l[16:], dtype=float))
             mins[l[10]] += l[12]
     prior = {p: prior[p] / (mins[p] / 90) for p in POSTES}
-    buts_ligue = np.mean([l[5] + l[6] for l in lignes if l[2] in SAISONS_AJUSTEMENT]) / 2
+    buts_ligue = np.mean([l[5] + l[6] for l in jouees if l[2] in SAISONS_AJUSTEMENT]) / 2
 
     joueurs, concede, attaque = {}, {}, {}
     par_match = defaultdict(list)
@@ -150,6 +156,7 @@ def preparer(sortie: str, competitions: tuple[str, ...]):
         maj = []
         for l in apps:
             mid_, date, saison, dom, ext, bd, be, equipe, cote, joueur, poste, tit, mn, aa, score, niv = l[:16]
+            mn = mn or 0
             if poste not in W_reste:
                 continue
             v = np.nan_to_num(np.array(l[16:], dtype=float))
@@ -166,13 +173,14 @@ def preparer(sortie: str, competitions: tuple[str, ...]):
                 "match": mid, "saison": saison, "equipe": equipe, "cote": cote, "joueur": joueur, "poste": poste,
                 "titulaire": tit, "minutes": mn, "score": score, "niveau_reel": niv,
                 "aa_reste_reel": (aa or 0.0) - w_cs[poste] * v[idx["clean_sheet_60"]] - w_gc[poste] * gc_reel,
-                "attendu": att, "facteur_adv": fadv,
+                "attendu": att, "attendu90": float(W_reste[poste] @ r90), "facteur_adv": fadv, "date": date,
                 "buts90": r90_dec[idx["goals"]], "passes90": r90_dec[idx["goal_assist"]],
                 "pos90": sum(r90_dec[idx[s]] for s in AUTRES_POS), "neg90": sum(r90_dec[idx[s]] for s in AUTRES_NEG),
                 "attaque_equipe": t.par90(np.array([buts_ligue]), 90 * 5)[0],
                 "pour": bd if cote == "dom" else be, "contre": be if cote == "dom" else bd,
                 "buts_reels": v[idx["goals"]], "passes_reelles": v[idx["goal_assist"]]})
-            maj.append((joueur, poste, adv, equipe, v, mn))
+            if mn > 0:
+                maj.append((joueur, poste, adv, equipe, v, mn))
         for joueur, poste, adv, equipe, v, mn in maj:
             joueurs[joueur].ajouter(v, mn)
             concede[(adv, poste)].ajouter(v, mn)
@@ -180,6 +188,20 @@ def preparer(sortie: str, competitions: tuple[str, ...]):
             l0 = next(l for l in apps if l[7] == equipe)
             attaque[equipe].ajouter(np.array([float(l0[5] if l0[8] == "dom" else l0[6])]), 90.0)
     return apparitions, w_cs, w_gc, buts_ligue
+
+
+def avec_cotes(aps: list[dict], sortie: str) -> list[dict]:
+    """Ajoute λ pour, λ contre et P(victoire) d'après les cotes ; écarte les apparitions sans cotes."""
+    cotes = charger_cotes(sortie)
+    table = TableLambda()
+    lam = {mid: table.resoudre(*cotes[mid]) for mid in {x["match"] for x in aps} if mid in cotes}
+    for x in aps:
+        if x["match"] in lam:
+            lh, la = lam[x["match"]]
+            x["lambda_pour"], x["lambda_contre"] = (lh, la) if x["cote"] == "dom" else (la, lh)
+            c = cotes[x["match"]]
+            x["p_v"] = c[0] if x["cote"] == "dom" else c[2]
+    return [x for x in aps if "p_v" in x]
 
 
 # --------------------------------------------------------------------------
@@ -255,19 +277,7 @@ def evaluer(args) -> int:
     aps, w_cs, w_gc, buts_ligue = preparer(args.sortie, tuple(LIGUES + COUPES))
     en_ligue = matchs_de(os.path.join(args.sortie, "historique.sqlite"), LIGUES)
     aps = [x for x in aps if x["match"] in en_ligue]
-    cotes = charger_cotes(args.sortie)
-    table = TableLambda()
-    lam = {}
-    for mid in {x["match"] for x in aps}:
-        if mid in cotes:
-            lam[mid] = table.resoudre(*cotes[mid])
-    for x in aps:
-        if x["match"] in lam:
-            lh, la = lam[x["match"]]
-            x["lambda_pour"], x["lambda_contre"] = (lh, la) if x["cote"] == "dom" else (la, lh)
-            c = cotes[x["match"]]
-            x["p_v"] = c[0] if x["cote"] == "dom" else c[2]
-    aps = [x for x in aps if "p_v" in x]
+    aps = avec_cotes(aps, args.sortie)
     evaluable = lambda x: x["titulaire"] and x["minutes"] >= 60
     aj = [x for x in aps if x["saison"] in SAISONS_AJUSTEMENT and evaluable(x)]
     coef, scen, residus = ajuster(aj)

@@ -100,7 +100,7 @@ def construire_exemples(lignes: list[tuple]) -> list[dict]:
                      repos / 7,
                      float(est_coupe), coupe_prec.get(joueur, 0.0) / 90 if apres_coupe else 0.0, avant_coupe]
                 exemples.append({"match": mid, "equipe": equipe, "joueur": joueur, "poste": poste,
-                                 "saison": saison, "ligue": ligue, "x": x, "titulaire": int(tit),
+                                 "saison": saison, "ligue": ligue, "date": date, "x": x, "titulaire": int(tit),
                                  "entre": int(not tit and mins > 0), "minutes": mins,
                                  "tit_dernier": x[1], "part5": x[3]})
             coupe_prec = {}

@@ -37,6 +37,10 @@ LIGUES = ["ligue-1-fr", "laliga-es", "bundesliga-de", "premier-league-gb-eng"]
 # Coupes d'Europe comptées dans le set : on ne garde que les matchs où joue au moins un club des 4 ligues
 # (la même saison), ce sont ceux que le set propose et ceux qui pèsent sur la rotation de nos clubs.
 COUPES = ["uefa-champions-league", "uefa-europa-league", "uefa-europa-conference-league"]
+# Sélections comptées dans le set (règles du plateau lues le 05/12/2026) : tous les matchs, les joueurs des
+# 4 ligues y sont partout.
+SELECTIONS = ["uefa-nations-league"]
+DU_SET = LIGUES + COUPES + SELECTIONS
 DEBUT_HISTORIQUE = fa.DEBUT_HISTORIQUE
 BRUT = os.path.join("donnees", "brut")
 SORTIE = os.path.join("donnees", "historique")
@@ -272,7 +276,7 @@ def extraire(args) -> int:
         du_set = sorted(x["slug"] for x in st["availableCompetitions"])
         if du_set != sorted(LIGUES):
             print("Attention : le set %s porte sur %s, pas sur les 4 ligues prévues." % (st["slug"], du_set))
-        liste = filtrer_coupes({comp: lister_matchs(c, comp) for comp in LIGUES + COUPES})
+        liste = filtrer_coupes({comp: lister_matchs(c, comp) for comp in DU_SET})
         ecrire_atomique(os.path.join(args.brut, "liste_matchs.json.gz"),
                         {"lu_le": iso(t), "set": st["slug"], "matchs": liste})
 
@@ -505,7 +509,7 @@ def rapport(matchs: list[dict], apparitions: list[dict], bareme: dict, brut: str
     L += ["## 1. Matchs enregistrés", "", "| Ligue | " + " | ".join("%d-%02d" % (s, (s + 1) % 100) for s in saisons)
           + " |", "|---|" + "---|" * len(saisons)]
     manquants = []
-    for ligue in LIGUES + COUPES:
+    for ligue in DU_SET:
         cases = []
         for s in saisons:
             ms = par[(ligue, s)]
