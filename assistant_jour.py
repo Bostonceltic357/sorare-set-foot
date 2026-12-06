@@ -229,11 +229,11 @@ JOURNAL = os.path.join(SORTIE, "journal")
 
 
 def ecrire_journal(maintenant, proj: dict, cartes: list[dict], sources: dict, compos_: list[dict], autres: list[dict],
-                   cible: float) -> str:
+                   cible: float, dossier: str = JOURNAL, galerie: str = "compte1") -> str:
     """Prévisions figées avant les matchs, à vérifier après coup (verifier.py) : chaque joueur de la galerie qui a
     un match, et chaque compo proposée ou comparée. La colonne vide « ton_estimation » est à remplir avant les matchs."""
-    os.makedirs(JOURNAL, exist_ok=True)
-    pile = maintenant.astimezone().strftime("%Y-%m-%d_%Hh%M")
+    os.makedirs(dossier, exist_ok=True)
+    pile = maintenant.astimezone().strftime("%Y-%m-%d_%Hh%M") + ("" if galerie == "compte1" else "_" + galerie)
     bonus = {}
     for c in cartes:
         bonus[c["joueur"]] = max(bonus.get(c["joueur"], 0.0), c["bonus"])
@@ -247,7 +247,7 @@ def ecrire_journal(maintenant, proj: dict, cartes: list[dict], sources: dict, co
                            "%.1f" % d["si_titulaire"], "%.2f" % float((st >= 75).mean()),
                            "%.2f" % float((st >= 90).mean()), ""])
     lignes.sort(key=lambda x: (x[1], x[2]))
-    chemin = os.path.join(JOURNAL, pile + "_joueurs.csv")
+    chemin = os.path.join(dossier, pile + "_joueurs.csv")
     with open(chemin, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow(["match", "date", "joueur", "poste", "bonus", "l10", "titulaire", "projete_si_titulaire", "p75",
@@ -260,7 +260,7 @@ def ecrire_journal(maintenant, proj: dict, cartes: list[dict], sources: dict, co
         equipes_.append({"nom": p["texte"], "acquis": p["acquis"],
                          "joueurs": [{"joueur": j["joueur"], "bonus": j["bonus"], "capitaine": j["capitaine"]}
                                      for j in p["joueurs"]]})
-    with open(os.path.join(JOURNAL, pile + "_compos.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(dossier, pile + "_compos.json"), "w", encoding="utf-8") as f:
         json.dump({"le": iso(maintenant), "cible": cible, "compos": equipes_}, f, ensure_ascii=False, indent=1)
     return chemin
 
@@ -279,10 +279,11 @@ def au_premier_creneau(proj: dict, jour: str, p_min: float) -> dict:
     return vue
 
 
-def lancer(args) -> int:
+def preparer(horizon_jours: float) -> dict:
+    """Ce qui ne dépend d'aucun compte : matchs à venir, compositions, projections. Calculé une fois par passage."""
     t0 = time.time()
     maintenant = datetime.now(timezone.utc)
-    debut, fin = iso(maintenant + timedelta(minutes=5)), iso(maintenant + timedelta(days=args.jours))
+    debut, fin = iso(maintenant + timedelta(minutes=5)), iso(maintenant + timedelta(days=horizon_jours))
     c = Client(None)
     db = sqlite3.connect("file:%s?mode=ro" % os.path.join(HISTO, "historique.sqlite").replace("\\", "/"), uri=True)
     du_set = {r[0] for r in db.execute("SELECT DISTINCT dom FROM matchs WHERE saison = 2026 AND ligue IN (%s)"
@@ -321,16 +322,44 @@ def lancer(args) -> int:
         return out
 
     proj = pj.projeter(dossier, debut, fin, n=bt.TIRAGES, corriger=corriger)
-    cartes = lire_galerie(args)
-    cartes_galerie = list(cartes)
     jours, premier, calendrier = bt.preparer_jours(proj)
-    posees = [lire_posee(t, cartes, noms) for t in args.posee]
-    comparees = [lire_posee(t, cartes, noms) for t in args.comparer]
+    print("Projections : %d matchs, %d créneaux (%.0f s)" % (len(proj), len(jours), time.time() - t0))
+    return {"t0": t0, "maintenant": maintenant, "proj": proj, "sources": sources, "perdus": perdus,
+            "officielles": officielles, "noms": noms, "jours": jours, "premier": premier, "calendrier": calendrier}
+
+
+def posee_de(x, cartes: list[dict], noms: dict) -> dict:
+    """Équipe posée : texte « Nom, Nom*, ... +acquis » (ligne de commande) ou déjà structurée (page du téléphone)."""
+    if isinstance(x, str):
+        return lire_posee(x, cartes, noms)
+    joueurs = [dict(j, bonus_possibles=[j["bonus"]]) for j in x["joueurs"]]
+    return {"texte": x.get("texte") or ", ".join(j["joueur"] + ("*" if j["capitaine"] else "") for j in joueurs),
+            "joueurs": joueurs, "acquis": float(x.get("acquis", 0.0)), "id": x.get("id")}
+
+
+def lancer(args) -> int:
+    ctx = preparer(args.jours)
+    texte, _ = conseiller(ctx, args, lire_galerie(args))
+    os.makedirs(SORTIE, exist_ok=True)
+    with open(os.path.join(SORTIE, args.galerie + ".md"), "w", encoding="utf-8") as f:
+        f.write(texte)
+    print(texte)
+    print("(%.0f s)" % (time.time() - ctx["t0"]))
+    return 0
+
+
+def conseiller(ctx: dict, args, cartes: list[dict]) -> tuple[str, dict]:
+    """Conseil d'un compte : texte (fiche) et données pour la page du téléphone."""
+    maintenant, proj, sources, perdus = ctx["maintenant"], ctx["proj"], ctx["sources"], ctx["perdus"]
+    officielles, noms, jours, premier, calendrier = (ctx["officielles"], ctx["noms"], ctx["jours"], ctx["premier"],
+                                                     ctx["calendrier"])
+    cartes_galerie = list(cartes)
+    posees = [posee_de(t, cartes, noms) for t in args.posee]
+    comparees = [posee_de(t, cartes, noms) for t in args.comparer]
     engages = {j["joueur"] for p in posees for j in p["joueurs"]}
     cartes = [c for c in cartes if c["joueur"] not in engages]      # cartes déjà posées : indisponibles
     vies_libres = args.vies - len(posees)
-    print("Projections : %d matchs, %d créneaux, galerie %d cartes (%.0f s)" % (len(proj), len(jours), len(cartes),
-                                                                                  time.time() - t0))
+    print("%s : galerie %d cartes, %d équipe(s) posée(s)" % (args.galerie, len(cartes), len(posees)))
     offres, equipes = [], []
     limite_rw = iso(maintenant + timedelta(hours=compos.RW_HEURES_ONZE))
     for i in range(len(jours)):
@@ -379,7 +408,12 @@ def lancer(args) -> int:
         mix = mo.valeurs_mixtes(connues.mixte[0], connues.duree[0], v, 0, r)[args.palier - 1, vl]
         jouer = max(jouer, float(np.max(mix)))
     pct = lambda q: ("%.1f %%" % (100 * q)) if q < 0.1 else "%d %%" % round(100 * q)
+    vers_page = lambda e: compo_page(e, proj, sources, noms)
+    R = {"palier": args.palier, "vies": args.vies, "vies_libres": vl, "cible": cible,
+         "valeur_attendre": round(attendre, 2), "valeur_jouer": round(jouer, 2) if jouer > -np.inf else None}
     if not vl:
+        R["decision"] = {"type": "aucune_vie", "titre": "Aucune vie libre",
+                         "texte": "Toutes tes vies sont engagées dans des équipes posées."}
         L += ["## Décision : aucune vie libre", "", "Toutes tes vies sont engagées dans des équipes posées."]
     elif d["type"] == "nuit" and d["n"] == 0:
         pourquoi = ("Les deux se valent : la meilleure compo reste disponible plus tard, autant la poser juste avant "
@@ -389,6 +423,7 @@ def lancer(args) -> int:
         L += ["## Décision : ne rien poser maintenant", "",
               "Valeur espérée d'ici la fin du set : %.1f € en attendant, %.1f € en posant la meilleure compo de ce "
               "créneau. %s Relance avant le prochain créneau." % (attendre, jouer, pourquoi), ""]
+        R["decision"] = {"type": "attendre", "titre": "Ne rien poser maintenant", "texte": pourquoi}
     else:
         t = equipes[0]
         if d["type"] == "nuit":
@@ -402,6 +437,10 @@ def lancer(args) -> int:
             titre = "jeu en parallèle : une équipe rapide et une équipe forte qui assure le palier"
         L += ["## Décision : %s" % titre, "", "Chance de passer le palier : %s. Valeur espérée %.1f € (contre %.1f € en "
               "attendant)." % (pct(d["passe"]), d["valeur"], attendre), ""]
+        R["decision"] = {"type": "poser", "titre": titre[0].upper() + titre[1:], "chance": float(d["passe"]),
+                         "valeur": round(float(d["valeur"]), 2), "equipes": [vers_page(e) for e in lst],
+                         "texte": "Chance de passer le palier : %s. Valeur espérée %.1f € contre %.1f € en attendant."
+                                  % (pct(d["passe"]), d["valeur"], attendre)}
         for k, e in enumerate(lst):
             L += ["### Équipe à poser %d — chance %s, total moyen %.0f (cible %d), fin %s"
                   % (k + 1, pct(e["q"]), e["moyenne"], cible, heure(e["fin"])), ""] + decrire(e, proj, sources, heure) + [""]
@@ -416,12 +455,16 @@ def lancer(args) -> int:
         L += ["### Compo %d — chance %s, total moyen %.0f, de %s à %s"
               % (k + 1, pct(e["q"]), e["moyenne"], heure(min(c_[4] for c_ in e["cartes"])), heure(e["fin"])), ""]
         L += decrire(e, proj, sources, heure) + [""]
+    R["compos"] = [vers_page(e) for e in classement[:args.compos]]
+    R["posees"] = []
     for titre_, liste_ in (("Tes équipes posées", posees), ("Compos à comparer", comparees)):
         if liste_:
             L += ["## %s (même calcul)" % titre_, ""]
             for k, p in enumerate(liste_):
                 q, lignes = evaluer_posee(p, proj, calendrier, cible, sources, heure)
                 L += ["### %s" % p["texte"], ""] + lignes + [""]
+                if liste_ is posees:
+                    R["posees"].append({"id": p.get("id"), "texte": p["texte"], "chance": q, "acquis": p["acquis"]})
     if posees:
         L += ["Joueurs des équipes posées retirés de la galerie. Vies libres : %d (%d moins %d équipe(s) posée(s))."
               % (vl, args.vies, len(posees)), ""]
@@ -435,22 +478,41 @@ def lancer(args) -> int:
             L.append("| Sur %d créneaux | %d %% | %.0f | %s |" % (f, round(100 * e["q"]), e["moyenne"], heure(e["fin"])))
     L += ["", "## Meilleure chance par créneau à venir (palier %d)" % args.palier, "", "| Créneau | Seul | Sur plusieurs créneaux |",
           "|---|---|---|"]
+    R["creneaux"] = []
     for i, o in enumerate(offres[:24]):
         L.append("| %s | %d %% | %d %% |" % (heure(jours[i]), round(100 * o.nuit[0, args.palier - 1, 0]),
                                            round(100 * o.mixte[0, :, args.palier - 1].max())))
+        R["creneaux"].append({"date": jours[i], "seul": float(o.nuit[0, args.palier - 1, 0]),
+                              "plusieurs": float(o.mixte[0, :, args.palier - 1].max())})
     if perdus:
         L += ["", "Noms RotoWire non rapprochés (%d), à vérifier si l'un d'eux est dans une équipe proposée : %s."
               % (len(perdus), "; ".join(perdus[:40]))]
     L += ["", "Compos officielles lues : %d match(s). Rappel : l'outil ne pose aucune équipe." % len(officielles), ""]
-    journal = ecrire_journal(maintenant, proj, cartes_galerie, sources, classement[:args.compos], posees + comparees, cible)
+    journal = ecrire_journal(maintenant, proj, cartes_galerie, sources, classement[:args.compos], posees + comparees, cible,
+                             getattr(args, "journal", JOURNAL), args.galerie)
     L += ["Prévisions figées pour vérification : %s (verifier.py après les matchs)." % journal, ""]
-    texte = "\n".join(L)
-    os.makedirs(SORTIE, exist_ok=True)
-    with open(os.path.join(SORTIE, args.galerie + ".md"), "w", encoding="utf-8") as f:
-        f.write(texte)
-    print(texte)
-    print("(%.0f s)" % (time.time() - t0))
-    return 0
+    R["officielles"] = len(officielles)
+    return "\n".join(L), R
+
+
+def compo_page(e: dict, proj: dict, sources: dict, noms: dict) -> dict:
+    """Une compo pour la page : chance, total moyen et, joueur par joueur, ce que l'assistant regarde."""
+    joueurs = []
+    for _, joueur, bonus, mid, _, _ in e["cartes"]:
+        m, d = proj[mid], proj[mid]["joueurs"][joueur]
+        adv = d["adversaire"]
+        joueurs.append({
+            "joueur": joueur, "nom": next((n for n in noms.get(joueur, []) if n), joueur),
+            "edition": NOMS_EDITION.get(round(bonus, 2), "+%d %%" % round(100 * bonus)), "bonus": bonus,
+            "capitaine": joueur == e["capitaine"], "poste": d["poste"], "match": mid, "date": m["date"],
+            "dom": m["dom"], "ext": m["ext"], "lieu": "domicile" if d["cote"] == "dom" else "extérieur",
+            "p_victoire": float(d["p_v"]) if d["p_v"] == d["p_v"] else None,
+            "adversaire": "facile" if adv >= 1.08 else "difficile" if adv <= 0.92 else "moyen",
+            "l10": l10(joueur)[4:], "projete": round(float(d["si_titulaire"]), 1),
+            "titulaire": sources.get((mid, joueur), "%d %% (modèle)" % round(100 * d["p_tit"])),
+            "p75": round(float((d["tirages_tit"] >= 75).mean()), 3)})
+    return {"chance": float(e["q"]), "moyenne": round(float(e["moyenne"]), 1), "fin": e["fin"],
+            "debut": min(c_[4] for c_ in e["cartes"]), "joueurs": joueurs}
 
 
 def main() -> int:

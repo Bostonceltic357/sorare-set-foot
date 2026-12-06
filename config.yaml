@@ -1,0 +1,20 @@
+# Réglages du passage automatique. Aucun identifiant de compte ici (règle 2) : ils sont dans le secret
+# SORARE_SLUGS, séparés par des virgules, dans le même ordre que les comptes ci-dessous.
+
+comptes:
+  - {alias: William, galerie: compte1}
+  - {alias: Martin, galerie: compte2}
+  - {alias: Marie, galerie: compte3}
+
+# État du plateau tant qu'il n'a pas été choisi dans la page (palier 1 à 6, vies 1 à 4).
+etat_defaut: {palier: 1, vies: 4}
+
+# Jours de matchs lus à l'avance : la décision jouer ou attendre voit tous ces créneaux.
+horizon_jours: 8
+
+# Dernier jour du set (la valeur d'attendre s'arrête là).
+fin_set: "2026-12-31"
+
+# Veille de dernière minute : le calcul d'un compte est relancé avant le premier match de sa meilleure équipe,
+# une fois les compos officielles publiées (environ une heure avant le coup d'envoi).
+veille_minutes_avant: 45
