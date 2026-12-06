@@ -167,7 +167,7 @@ def main() -> int:
             cartes, lu = lire_galerie(c, etiquette, slugs.get(alias))
             args = SimpleNamespace(palier=palier, vies=vies, posee=e.get("posees") or [], comparer=[], compos=5,
                                    titulaire_min=0.85, titulaire_min_loin=0.70, risque_titulaire=False,
-                                   fin_set=cfg.get("fin_set", "2026-12-31"), galerie=etiquette,
+                                   fin_set=cfg.get("fin_set", "2027-01-07"), galerie=etiquette,
                                    journal=JOURNAL_PASSAGE)
             texte, r = aj.conseiller(ctx, args, cartes)
             with open(os.path.join(aj.SORTIE, etiquette + ".md"), "w", encoding="utf-8") as f:

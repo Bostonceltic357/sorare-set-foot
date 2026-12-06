@@ -13,7 +13,7 @@ L'outil ne pose aucune équipe (règle 4) : il propose, tu poses toi-même sur S
 
 Usage :
     $env:SORARE_COMPTE_1 = "<identifiant public>"   (pour relire la galerie ; sinon la dernière lecture sert)
-    python assistant_jour.py --palier 5 --vies 4 [--jours 8] [--titulaire-min 0.85] [--fin-set 2026-12-31]
+    python assistant_jour.py --palier 5 --vies 4 [--jours 8] [--titulaire-min 0.85] [--fin-set 2027-01-07]
         [--posee "Logan Costa, Jude Bellingham*, Raphinha, Fabian Rieder +63.2"]   (une par équipe déjà posée)
 Écrit donnees/conseil/<galerie>.md.
 """
@@ -528,7 +528,7 @@ def main() -> int:
                     help="seuil pour retenir un joueur ; au-dessus, il est compté titulaire")
     ap.add_argument("--risque-titulaire", action="store_true",
                     help="garder le risque de non-titularisation même pour le premier créneau d'une compo")
-    ap.add_argument("--fin-set", default="2026-12-31")
+    ap.add_argument("--fin-set", default="2027-01-07")
     ap.add_argument("--galerie", default="compte1")
     ap.add_argument("--variable", default="SORARE_COMPTE_1")
     ap.add_argument("--comparer", action="append", default=[],

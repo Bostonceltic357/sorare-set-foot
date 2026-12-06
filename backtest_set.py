@@ -13,7 +13,7 @@ Simplifications : une seule action à la fois (on attend la résolution des équ
 d'autres) ; parmi les équipes d'un même créneau, celles résolues avant la première réussite coûtent leur vie.
 
 Usage :
-    python backtest_set.py lancer [--galerie compte1] [--debut 2026-10-30] [--fin-set 2026-12-31]
+    python backtest_set.py lancer [--galerie compte1] [--debut 2026-10-30] [--fin-set 2027-01-07]
              [--vous 4,3,3,2,0,0] [--rejeux 2000]
 Écrit donnees/backtest/<galerie>/ : rapport.md, niveaux.svg, equipes.csv.
 """
@@ -357,7 +357,7 @@ def main() -> int:
     l = sous.add_parser("lancer")
     l.add_argument("--galerie", default="compte1")
     l.add_argument("--debut", default="2026-10-30")
-    l.add_argument("--fin-set", default="2026-12-31")
+    l.add_argument("--fin-set", default="2027-01-07")
     l.add_argument("--vous", default="4,3,3,2,0,0", help="niveaux remportés relevés sur l'écran Sorare")
     l.add_argument("--rejeux", type=int, default=2000)
     l.add_argument("--graine", type=int, default=0)

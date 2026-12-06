@@ -12,8 +12,8 @@ etat_defaut: {palier: 1, vies: 4}
 # Jours de matchs lus à l'avance : la décision jouer ou attendre voit tous ces créneaux.
 horizon_jours: 8
 
-# Dernier jour du set (la valeur d'attendre s'arrête là).
-fin_set: "2026-12-31"
+# Dernier jour du set (la valeur d'attendre s'arrête là), confirmé par William le 06/12/2026.
+fin_set: "2027-01-07"
 
 # Veille de dernière minute : le calcul d'un compte est relancé avant le premier match de sa meilleure équipe,
 # une fois les compos officielles publiées (environ une heure avant le coup d'envoi).
