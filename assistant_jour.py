@@ -219,7 +219,8 @@ def evaluer_posee(p: dict, proj: dict, calendrier: dict, cible: float, sources: 
         total = part if total is None else total + part
         lignes.append(ligne_joueur(j["joueur"], j["bonus"], j["capitaine"], mid, proj, sources, heure))
     total = p["acquis"] + (total if total is not None else 0.0)
-    q = float(np.mean(total >= cible))
+    # recalage (moteur.marge) au prorata des joueurs qui restent à jouer : il porte sur les tirages, pas sur l'acquis
+    q = float(np.mean(total >= cible + mo.marge(cible) * len(lignes) / 5))
     return q, ["Chance %s %% — acquis %.1f, total moyen %.0f, il manque en moyenne %.0f points (cible %d)"
                % (("%.1f" % (100 * q)) if q < 0.1 else round(100 * q), p["acquis"], float(np.mean(total)),
                   max(cible - float(np.mean(total)), 0), cible), ""] + L + ENTETE + lignes

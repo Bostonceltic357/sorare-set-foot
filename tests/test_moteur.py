@@ -45,6 +45,30 @@ def test_cible_haute_prefere_le_plafond():
     assert "irregulier" in [c.joueur for c in e["cartes"]]
 
 
+def test_marge_relève_la_cible(monkeypatch):
+    # total fixe de 345 : passe à 340, plus à 340 si la marge ajoute 10 points
+    cands = [_cand("g", "Goalkeeper", 70), _cand("d1", "Defender", 60), _cand("d2", "Defender", 40),
+             _cand("m1", "Midfielder", 55), _cand("f1", "Forward", 80)]
+    monkeypatch.setattr(mo, "MARGE", (0.0, 0.0))
+    assert mo.construire(cands, 340)["q"] == 1.0
+    monkeypatch.setattr(mo, "MARGE", (10.0, 0.0))
+    assert mo.construire(cands, 340)["q"] == 0.0
+    monkeypatch.setattr(mo, "MARGE", (2.0, 0.1))
+    assert abs(mo.marge(440) - 10.0) < 1e-9 and abs(mo.marge(260) + 8.0) < 1e-9
+
+
+def test_departs_multiples_jamais_moins_bien_sur_a():
+    # les départs aléatoires s'ajoutent aux deux départs habituels : la note sur les tirages a ne peut que monter
+    cands = [_cand("g%d" % i, "Goalkeeper", 45 + 3 * i, ecart=15, graine=i) for i in range(4)] + \
+            [_cand("%s%d" % (p[0], i), p, 45 + 2 * i, ecart=5 + 6 * i, graine=20 + 7 * k + i)
+             for k, p in enumerate(("Defender", "Midfielder", "Forward")) for i in range(6)]
+    note = lambda e: float((mo._total(e["cartes"], e["capitaine"]) >= 330).mean())
+    a = mo.construire(cands, 330)
+    b = mo.construire(cands, 330, departs=12, graine=1)
+    assert note(b) >= note(a)
+    assert len({c.joueur for c in b["cartes"]}) == 5
+
+
 def test_plusieurs_sans_joueur_commun():
     cands = [_cand("g%d" % i, "Goalkeeper", 50 + i, graine=i) for i in range(3)] + \
             [_cand("%s%d" % (p[0], i), p, 50 + i, graine=10 + i) for p in ("Defender", "Midfielder", "Forward")

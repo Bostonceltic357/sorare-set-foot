@@ -35,6 +35,13 @@ EMPLACEMENTS = ("Goalkeeper", "Defender", "Midfielder", "Forward", "Libre")
 VALEUR_GEMME = 0.02           # euros, mesurée par le Set NBA (valeur_gemme.py, ouvertures de packs simulées : 0,02-0,03 €)
 RECOMPENSES = {1: (0, 0, 2000), 2: (0, 0, 5000), 3: (0, 10, 0), 4: (0, 30, 0), 5: (100, 0, 0), 6: (1000, 0, 0)}
 CANDIDATS_PAR_POSTE = 40      # au-delà, un joueur n'a aucune chance d'entrer dans la meilleure équipe
+# Recalage des chances (backtest_fidele.py) : les projections surestiment les très gros totaux ; une équipe passe
+# en réalité à peu près aussi souvent que son total projeté dépasse cible + a + b × (cible − 360).
+MARGE = (8.0, 0.01)          # mesurée sur 82 685 équipes, 3 périodes (donnees/backtest/fidele.md)
+
+
+def marge(cible: float) -> float:
+    return MARGE[0] + MARGE[1] * (cible - 360)
 
 
 def recompenses(valeur_gemme: float = VALEUR_GEMME, valeur_essence: float = 0.0) -> np.ndarray:
@@ -81,9 +88,13 @@ def _total(equipe: list[Candidat], capitaine: int, attr: str = "a") -> np.ndarra
     return t + CAPITAINE * getattr(equipe[capitaine], attr)
 
 
-def construire(cands: list[Candidat], cible: float, exclus: set | None = None, balayages: int = 6) -> dict | None:
-    """Meilleure équipe pour la cible, sans les joueurs exclus. None s'il manque un poste."""
+def construire(cands: list[Candidat], cible: float, exclus: set | None = None, balayages: int = 6,
+               departs: int = 0, graine: int = 0) -> dict | None:
+    """Meilleure équipe pour la cible, sans les joueurs exclus. None s'il manque un poste.
+    departs : départs aléatoires en plus des départs « moyenne » et « plafond » (chaque emplacement tiré parmi les
+    10 meilleurs en moyenne), pour sortir d'un optimum local de la recherche poste par poste."""
     exclus = exclus or set()
+    cible = cible + marge(cible)
     pool = [c for c in regrouper(cands) if c.joueur not in exclus]
     par_emp = []
     for e in EMPLACEMENTS:
@@ -95,15 +106,20 @@ def construire(cands: list[Candidat], cible: float, exclus: set | None = None, b
         haut = sorted(el, key=lambda c: -float(np.percentile(c.a * (1 + c.bonus), 90)))[:CANDIDATS_PAR_POSTE]
         par_emp.append(list({id(c): c for c in moy + haut}.values()))
 
+    rng = np.random.default_rng(graine)
     meilleure = None
-    for depart in ("moyenne", "plafond"):
+    for depart in ["moyenne", "plafond"] + ["hasard"] * departs:
         equipe = []
         for el in par_emp:
-            cle = (lambda c: (c.a * (1 + c.bonus)).mean()) if depart == "moyenne" else \
-                  (lambda c: np.percentile(c.a * (1 + c.bonus), 90))
             libres = [c for c in el if c.joueur not in {x.joueur for x in equipe}]
             if not libres:
                 break
+            if depart == "hasard":
+                tri = sorted(libres, key=lambda c: -float((c.a * (1 + c.bonus)).mean()))[:10]
+                equipe.append(tri[int(rng.integers(len(tri)))])
+                continue
+            cle = (lambda c: (c.a * (1 + c.bonus)).mean()) if depart == "moyenne" else \
+                  (lambda c: np.percentile(c.a * (1 + c.bonus), 90))
             equipe.append(max(libres, key=cle))
         if len(equipe) < 5:
             continue
