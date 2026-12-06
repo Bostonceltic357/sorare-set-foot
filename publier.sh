@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Échanges avec Cloudflare. Le foot n'a pas de page à lui : il s'affiche dans l'onglet Foot de l'appli NBA et
 # partage son stockage KV (espace « set-nba-equipes ») :
-#   foot:etats    état du plateau et équipes posées de chaque compte, saisis dans la page (lu avant le passage)
+#   foot:equipes  équipes saisies dans la page, par compte (lu avant le passage) ; le plateau est lu dans Sorare
 #   foot:donnees  conseils du passage, chiffrés par le mot de passe de la page (écrit après le passage)
 #   foot:veilles  heures de relance de dernière minute, pour le robot de veille NBA (écrit après le passage)
 # Usage : bash publier.sh lire | bash publier.sh ecrire
@@ -31,12 +31,12 @@ fi
 
 case "${1:-}" in
   lire)
-    if $WR kv key get foot:etats --namespace-id "$ID" --remote > etats_page.json 2>/dev/null \
-       && python -c "import json; json.load(open('etats_page.json', encoding='utf-8'))" 2>/dev/null; then
-      echo "États saisis dans la page : lus."
+    if $WR kv key get foot:equipes --namespace-id "$ID" --remote > equipes_page.json 2>/dev/null \
+       && python -c "import json; json.load(open('equipes_page.json', encoding='utf-8'))" 2>/dev/null; then
+      echo "Équipes saisies dans la page : lues."
     else
-      echo "{}" > etats_page.json
-      echo "Aucun état saisi dans la page : état par défaut de config.yaml."
+      echo "{}" > equipes_page.json
+      echo "Aucune équipe saisie dans la page."
     fi
     ;;
   ecrire)

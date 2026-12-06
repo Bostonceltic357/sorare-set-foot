@@ -13,5 +13,6 @@ wrangler.toml
 donnees/historique/*.sqlite*
 # Données d'un passage : jamais dans le dépôt public (la page les reçoit chiffrées)
 etats_page.json
+equipes_page.json
 site/donnees.json
 donnees/veilles.json

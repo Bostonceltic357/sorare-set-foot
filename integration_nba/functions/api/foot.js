@@ -1,13 +1,15 @@
 // Onglet Foot de l'appli NBA : conseils du dépôt sorare-set-foot, gardés dans le même stockage KV (liaison EQUIPES).
 //
-//   GET  /api/foot             -> { donnees: <conseils chiffrés par le mot de passe de la page> | null, etats: {...} }
-//   PUT  /api/foot?compte=X    -> état du plateau du compte X (palier, vies, équipes posées), puis recalcul foot
+//   GET  /api/foot             -> { donnees: <conseils chiffrés par le mot de passe de la page> | null, equipes: {compte: [...]} }
+//   PUT  /api/foot?compte=X    -> remplace la liste d'équipes saisies du compte X (même format que /api/equipes, avec le
+//                                 capitaine), puis recalcul foot. Le palier et les vies sont lus dans Sorare par le passage.
 //
 // Même protection que /api/equipes : « Authorization: Bearer <jeton> », jeton tiré du mot de passe de la page ;
 // le service ne connaît que son empreinte (secret ECRITURE_EMPREINTE). Les conseils restent chiffrés de bout en bout :
 // le passage foot les chiffre, seule la page les déchiffre.
 
-const MAX_OCTETS = 12000;
+const MAX_EQUIPES = 12;
+const MAX_OCTETS = 24000;
 const DEPOT_FOOT = "Bostonceltic357/sorare-set-foot";
 
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -27,14 +29,12 @@ const reponse = (corps, statut = 200) => new Response(typeof corps === "string" 
 const texte = (x, max) => typeof x === "string" && x.length <= max;
 const entier = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
 
-function valide(e) {
-  if (!e || !entier(e.palier, 1, 6) || !entier(e.vies, 0, 4)) return false;
-  if (!Array.isArray(e.posees) || e.posees.length > 4) return false;
-  return e.posees.every(p => p && texte(p.id, 40) && texte(p.le || "", 30) && texte(p.texte || "", 300)
-    && typeof (p.acquis || 0) === "number" && (p.acquis || 0) >= 0 && (p.acquis || 0) <= 2000
-    && Array.isArray(p.joueurs) && p.joueurs.length >= 1 && p.joueurs.length <= 5
-    && p.joueurs.every(j => j && texte(j.joueur, 80) && typeof j.bonus === "number" && j.bonus >= 0 && j.bonus <= 1
-      && typeof j.capitaine === "boolean"));
+function valide(equipes) {
+  if (!Array.isArray(equipes) || equipes.length > MAX_EQUIPES) return false;
+  return equipes.every(e => e && texte(e.id, 40) && texte(e.le, 30) && (e.palier === undefined || entier(e.palier, 1, 6))
+    && Array.isArray(e.cartes) && e.cartes.length >= 1 && e.cartes.length <= 5
+    && e.cartes.every(c => c && texte(c.joueur, 80) && texte(c.edition, 40) && typeof c.bonus === "number"
+      && c.bonus >= 1 && c.bonus <= 2 && (c.capitaine === undefined || typeof c.capitaine === "boolean")));
 }
 
 // Relance du flux Passage du dépôt foot pour ce compte (secret GITHUB_JETON_FOOT : jeton limité au dépôt foot,
@@ -62,8 +62,8 @@ export async function onRequest({ request, env }) {
 
   if (request.method === "GET") {
     const donnees = JSON.parse((await env.EQUIPES.get("foot:donnees")) || "null");
-    const etats = JSON.parse((await env.EQUIPES.get("foot:etats")) || "{}");
-    return reponse({ donnees, etats });
+    const equipes = JSON.parse((await env.EQUIPES.get("foot:equipes")) || "{}");
+    return reponse({ donnees, equipes });
   }
 
   if (request.method === "PUT") {
@@ -71,15 +71,15 @@ export async function onRequest({ request, env }) {
     if (!/^[\p{L}\p{N} _-]{1,30}$/u.test(compte)) return reponse("compte invalide", 400);
     const corps = await request.text();
     if (corps.length > MAX_OCTETS) return reponse("trop volumineux", 413);
-    let etat;
-    try { etat = JSON.parse(corps); } catch (e) { return reponse("JSON invalide", 400); }
-    if (!valide(etat)) return reponse("état invalide", 400);
-    const etats = JSON.parse((await env.EQUIPES.get("foot:etats")) || "{}");
-    etats[compte] = { palier: etat.palier, vies: etat.vies, posees: etat.posees, le: new Date().toISOString() };
-    await env.EQUIPES.put("foot:etats", JSON.stringify(etats));
+    let liste;
+    try { liste = JSON.parse(corps); } catch (e) { return reponse("JSON invalide", 400); }
+    if (!valide(liste)) return reponse("équipes invalides", 400);
+    const equipes = JSON.parse((await env.EQUIPES.get("foot:equipes")) || "{}");
+    equipes[compte] = liste;
+    await env.EQUIPES.put("foot:equipes", JSON.stringify(equipes));
     const relance = await relancer(env, compte).catch(e => ({ ok: false, raison: "GitHub injoignable" }));
     await env.EQUIPES.put("foot:relance:derniere", JSON.stringify({ quand: new Date().toISOString(), compte, ...relance }));
-    return reponse({ ok: true, compte, recalcul: relance.ok, raison: relance.raison || null });
+    return reponse({ ok: true, compte, nombre: liste.length, recalcul: relance.ok, raison: relance.raison || null });
   }
 
   return reponse("méthode non permise", 405);

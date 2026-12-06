@@ -38,7 +38,7 @@ TAILLE_PAGE = 50
 
 Q_CARTES = """query($u: String!, $e: String!, $apres: String) { user(slug: $u) {
   cards(customCardEditionName: $e, sport: FOOTBALL, first: %d, after: $apres) { pageInfo { endCursor hasNextPage }
-  nodes { slug cardEditionName anyPositions rarityTyped ownerSince anyPlayer { slug } ... on Card { createdAt } } } } }""" % TAILLE_PAGE
+  nodes { slug cardEditionName pictureUrl anyPositions rarityTyped ownerSince anyPlayer { slug } ... on Card { createdAt } } } } }""" % TAILLE_PAGE
 
 
 def lire_editions(c: Client, compte: str) -> list[dict]:
@@ -53,7 +53,8 @@ def lire_editions(c: Client, compte: str) -> list[dict]:
                 vues.add(n["slug"])
                 cartes.append({"carte": n["slug"], "joueur": n["anyPlayer"]["slug"], "postes": n["anyPositions"],
                                "edition": edition, "bonus": BONUS_EDITION[edition], "rarete": n["rarityTyped"],
-                               "depuis": n["ownerSince"], "creee_le": n.get("createdAt")})
+                               "depuis": n["ownerSince"], "creee_le": n.get("createdAt"),
+                               "photo": n.get("pictureUrl")})
             if not page["pageInfo"]["hasNextPage"]:
                 break
             apres = page["pageInfo"]["endCursor"]

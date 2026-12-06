@@ -1,6 +1,4 @@
-"""Passage automatique : identifiants hors des fichiers, équipes posées venues de la page, heures de veille."""
-
-from datetime import datetime, timezone
+"""Passage automatique : identifiants hors des fichiers, équipes posées venues de la page (heures de veille : test_page_foot.py)."""
 
 import assistant_jour as aj
 import passage
@@ -20,10 +18,3 @@ def test_posee_depuis_la_page():
     assert p["texte"] == "kim*, bischof"
     assert p["joueurs"][0]["bonus_possibles"] == [0.1]
 
-
-def test_heures_de_veille():
-    r = {"decision": {"equipes": [{"debut": "2026-12-08T20:00:00Z"}]},
-         "compos": [{"debut": "2026-12-08T20:00:00Z"}, {"debut": "2026-12-06T10:00:00Z"}, {"debut": "2026-12-12T15:00:00Z"}]}
-    maintenant = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
-    # avant le premier match de chaque équipe à venir ; un match déjà commencé est ignoré
-    assert passage.heures_de_veille(r, maintenant, 45) == ["2026-12-08T19:15:00Z", "2026-12-12T14:15:00Z"]

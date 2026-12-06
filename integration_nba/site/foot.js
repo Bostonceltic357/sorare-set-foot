@@ -1,14 +1,16 @@
 // Onglet Foot de l'appli NBA : conseils du Set foot (dépôt sorare-set-foot), lus chiffrés par /api/foot.
-// Utilise les outils de index.html (el, pct, nb, fmt, memo, jourHeure, rangeeCartes, jetonEcriture, dechiffrer, flash).
+// Le foot utilise exactement les écrans du NBA (le plan, « À faire », « Mes équipes », composer une équipe) : on
+// bascule simplement les données (D), les équipes saisies (SAISIES) et le service d'enregistrement.
+// Seule la composition à la main diffère : postes (1 gardien, 1 défenseur, 1 milieu, 1 attaquant, 1 au choix hors
+// gardien) et capitaine (+50 %) au lieu du budget d'étoiles.
 // L'outil ne pose aucune équipe : la page dit quoi poser, tu poses toi-même dans Sorare.
 "use strict";
 
 // Chargé avant le script de index.html : rien ici n'appelle ses outils avant le premier affichage.
-const lu = cle => { try { return JSON.parse(localStorage.getItem(cle) || "null"); } catch (e) { return null; } };
-let SPORT = lu("sport") || "nba";
-let F = null, FETATS = {}, fCompte = lu("onglet-foot") || 0, fMessage = "", fCharge = false;
-const CIBLES_FOOT = { 1: 260, 2: 300, 3: 360, 4: 400, 5: 440, 6: 480 };
-const LOTS_FOOT = { 1: "", 2: "", 3: "", 4: "", 5: "100 €", 6: "1 000 €" };
+let SPORT = "nba";                     // le dernier sport choisi (memo « sport ») est rouvert après le chargement NBA
+let premierDemarrage = false;
+const ETAT_SPORT = { nba: null, foot: null };   // données et réglages de l'autre sport, gardés pendant la bascule
+let fMessage = "";
 
 (function styleFoot() {
   const s = document.createElement("style");
@@ -16,13 +18,31 @@ const LOTS_FOOT = { 1: "", 2: "", 3: "", 4: "", 5: "100 €", 6: "1 000 €" };
 .sports { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; }
 .sports button { min-height: 36px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; background: transparent; color: var(--doux); font-weight: 750; }
 .sports button[aria-pressed="true"] { background: rgba(124,92,255,.25); color: #fff; border-color: var(--violet); }
-.tab-foot { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
-.tab-foot td, .tab-foot th { padding: 4px 3px; border-bottom: 1px solid rgba(255,255,255,.08); text-align: left; vertical-align: top; }
-.tab-foot th { color: var(--doux); font-weight: 600; }
-.foot-chance { font-size: 22px; font-weight: 800; }
-.foot-ligne { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }`;
+.visuel .capitaine { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #f5c542; color: #1a1400;
+  font-size: 11px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.visuel .poste { position: absolute; top: 4px; right: 4px; padding: 1px 5px; border-radius: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 10px; font-weight: 800; }
+.choix-capitaine { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; align-items: center; }
+.choix-capitaine button { min-height: 30px; padding: 0 8px; border: 1px solid rgba(255,255,255,.15); border-radius: 8px; background: transparent; color: var(--doux); font-weight: 700; }
+.choix-capitaine button[aria-pressed="true"] { background: #f5c542; color: #1a1400; border-color: #f5c542; }`;
   document.head.appendChild(s);
 })();
+
+// ---------- Ce qui change d'un sport à l'autre ----------
+const serviceEquipes = () => SPORT === "foot" ? "api/foot" : "api/equipes";
+const cleRecalcul = () => SPORT === "foot" ? "recalcul-foot" : "recalcul";
+const cleEtat = alias => (SPORT === "foot" ? "etat-foot:" : "etat:") + alias;
+const ICI = () => SPORT === "foot" ? "maintenant" : "ce soir";
+const VEILLE_MIN = () => SPORT === "foot" ? 45 : 30;      // relance avant le premier match (foot : compos officielles)
+// Capitaine gardé avec la carte (foot) ; rien d'ajouté au NBA
+const avecCapitaine = (o, x) => (x && x.capitaine ? { ...o, capitaine: true } : o);
+// Jour du dernier match d'une équipe foot (AAAA-MM-JJ, heure de Paris)
+function jourResultat(jour) {
+  if (!jour) return "?";
+  const auj = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  const dem = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() + 864e5));
+  return jour === auj ? "aujourd'hui" : jour === dem ? "demain" : soirLong(jour);
+}
+const composer = (c, fait, remplace) => SPORT === "foot" ? ouvrirSelectionFoot(c, fait, remplace) : ouvrirSelection(c, fait, remplace);
 
 function barreSports() {
   let b = document.getElementById("sports");
@@ -33,182 +53,172 @@ function barreSports() {
   b.replaceChildren();
   [["nba", "🏀 NBA"], ["foot", "⚽ Foot"]].forEach(([s, t]) => {
     const x = el("button", "", t); x.setAttribute("aria-pressed", SPORT === s);
-    x.onclick = async () => {
-      const m = document.getElementById("maj");
-      if (s === "nba" && m.dataset.nba) { m.textContent = m.dataset.nba; m.classList.toggle("vieux", m.dataset.nbaVieux === "1"); }
-      SPORT = s; memo("sport", s); if (s === "foot" && !fCharge) await chargerFoot(); afficher(); window.scrollTo({ top: 0 });
-    };
+    x.onclick = () => allerSport(s);
     b.appendChild(x);
   });
 }
 
-async function chargerFoot() {
-  fCharge = true; fMessage = "";
+function majHeure() {
+  const m = document.getElementById("maj");
+  if (!D || !D.comptes || !D.comptes.length) { m.textContent = SPORT === "foot" ? "foot…" : "Chargement…"; return; }
+  const quandCalc = new Date(Math.min(...D.comptes.map(c => Date.parse(c.calcule_le || D.calcule_le)))), age = (Date.now() - quandCalc) / 36e5;
+  m.textContent = (age > 12 ? "⚠️ " : "") + (SPORT === "foot" ? "foot " : "") + "maj " + fmt({ weekday: "short", hour: "2-digit", minute: "2-digit" }).format(quandCalc);
+  m.classList.toggle("vieux", age > 12);
+}
+
+async function allerSport(s) {
+  if (s === SPORT) return;
+  clearTimeout(minuterie);
+  ETAT_SPORT[SPORT] = { D, compte, SAISIES, SERVICE, etatChoisi };
+  SPORT = s; memo("sport", s);
+  const e = ETAT_SPORT[s];
+  if (e) ({ D, compte, SAISIES, SERVICE, etatChoisi } = e);
+  else { D = null; compte = 0; SAISIES = null; SERVICE = "inconnu"; etatChoisi = {}; }
+  window.scrollTo({ top: 0 });
+  majHeure(); afficher(); bandeauRecalcul();
+  if (s === "foot" && !e) await chargerFoot();
+  if (memo(cleRecalcul())) surveiller();
+}
+
+// ---------- Données foot ----------
+let equipesLues = null;                 // équipes saisies renvoyées avec les conseils par /api/foot
+async function lireDonneesFoot() {
+  // En local (aperçu), les données sont en clair ; en ligne, /api/foot les rend chiffrées
+  try {
+    const clair = await fetch("donnees-foot.json", { cache: "no-store" });
+    if (clair.ok && (clair.headers.get("content-type") || "").includes("json")) { equipesLues = null; return clair.json(); }
+  } catch (e) { /* en ligne : pas de fichier en clair */ }
   const jeton = await jetonEcriture();
-  if (!jeton) { fMessage = "Mot de passe absent sur cet appareil."; return; }
+  if (!jeton) { fMessage = "Mot de passe absent sur cet appareil."; return null; }
+  const r = await fetch("api/foot", { headers: { Authorization: "Bearer " + jeton }, cache: "no-store" });
+  if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) {
+    fMessage = r.status === 401 ? "Mot de passe refusé." : "Service foot indisponible (" + r.status + ")."; return null;
+  }
+  const rep = await r.json();
+  equipesLues = rep.equipes || {};
+  if (!rep.donnees) { fMessage = "Pas encore de calcul foot : il arrivera au prochain passage du dépôt foot."; return null; }
+  return dechiffrer(rep.donnees, memo("motdepasse"));
+}
+async function lireSaisiesFoot() {
+  if (equipesLues) { SAISIES = equipesLues; SERVICE = "ok"; equipesLues = null; return; }
+  const jeton = await jetonEcriture();
+  if (!jeton) { SERVICE = "absent"; return; }
   try {
     const r = await fetch("api/foot", { headers: { Authorization: "Bearer " + jeton }, cache: "no-store" });
-    if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) {
-      fMessage = r.status === 401 ? "Mot de passe refusé." : "Service foot indisponible (" + r.status + ")."; return;
-    }
-    const rep = await r.json();
-    FETATS = rep.etats || {};
-    F = rep.donnees ? await dechiffrer(rep.donnees, memo("motdepasse")) : null;
-    if (!F) fMessage = "Pas encore de calcul foot : il arrivera au prochain passage du dépôt foot.";
-    if (F && fCompte >= F.comptes.length) fCompte = 0;
-  } catch (e) { fMessage = "Lecture des conseils foot impossible."; }
+    if (r.status === 401) { SERVICE = "refuse"; return; }
+    if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) { SERVICE = "absent"; return; }
+    SAISIES = (await r.json()).equipes || {}; SERVICE = "ok";
+  } catch (e) { SERVICE = "absent"; }
 }
-
-async function enregistrerFoot(alias, etat) {
-  const jeton = await jetonEcriture();
-  if (!jeton) throw new Error("mot de passe absent");
-  const r = await fetch("api/foot?compte=" + encodeURIComponent(alias), {
-    method: "PUT", headers: { Authorization: "Bearer " + jeton, "content-type": "application/json" }, body: JSON.stringify(etat) });
-  if (!r.ok) throw new Error(r.status === 401 ? "mot de passe refusé" : "erreur " + r.status);
-  FETATS[alias] = etat;
-  const rep = await r.json().catch(() => ({}));
-  flash = rep.recalcul ? "✓ Enregistré. Recalcul foot lancé pour " + alias + " : environ 4 min, puis recharge la page."
-                       : "✓ Enregistré. " + (rep.raison ? "⚠️ Recalcul non lancé : " + rep.raison + ". " : "") + "Pris en compte au prochain passage.";
+async function chargerFoot() {
+  fMessage = "";
+  let d = null;
+  try { d = await lireDonneesFoot(); } catch (e) { fMessage = "Lecture des conseils foot impossible."; }
+  if (SPORT !== "foot") return;
+  if (!d) { afficher(); return; }
+  await demarrerFoot(d);
 }
-
-function etatFoot(c) {
-  const e = FETATS[c.alias];
-  return { palier: (e && e.palier) || c.palier || 1, vies: e ? e.vies : (c.vies || 4), posees: (e && e.posees) || [] };
+async function demarrerFoot(d) {
+  D = d;
+  etatChoisi = {};
+  D.comptes.forEach(c => { const s = memo("etat-foot:" + c.alias); if (s && (c.plans || {})[s.palier + "-" + s.vies]) etatChoisi[c.alias] = s; });
+  const o = memo("onglet-foot"); compte = o !== null && o < D.comptes.length ? o : 0;
+  const message = flash;
+  majHeure(); afficher();
+  await lireSaisiesFoot();
+  flash = message;
+  afficher(); bandeauRecalcul();
 }
-
-const court = slug => slug.split("-")[0].replace(/^./, x => x.toUpperCase());
-
-function compoFoot(c, e, titre, posable) {
-  const p = el("div", "panneau");
-  const h = el("div", "foot-ligne");
-  h.appendChild(el("b", "", titre));
-  h.appendChild(el("span", "foot-chance", pct(e.chance)));
-  p.appendChild(h);
-  p.appendChild(el("div", "note", "Total moyen " + nb(e.moyenne) + " · premier match " + jourHeure(e.debut).jour + " " + jourHeure(e.debut).heure
-    + " · fin " + jourHeure(e.fin).jour + " " + jourHeure(e.fin).heure));
-  p.appendChild(rangeeCartes(e.joueurs.map(j => ({ nom: j.nom, bonus: 1 + j.bonus, date: j.date, points: j.projete })),
-                             { nom: true, projete: true }));
-  const t = el("table", "tab-foot");
-  const tete = el("tr"); ["Joueur", "Match", "Adv.", "Titu.", "Proj.", "75+"].forEach(x => tete.appendChild(el("th", "", x))); t.appendChild(tete);
-  e.joueurs.forEach(j => {
-    const r = el("tr");
-    r.appendChild(el("td", "", j.nom + (j.capitaine ? " (C)" : "") + " · " + j.edition));
-    r.appendChild(el("td", "", court(j.dom) + "–" + court(j.ext) + " · " + (j.lieu === "domicile" ? "dom." : "ext.")
-      + (j.p_victoire !== null ? " · V " + Math.round(100 * j.p_victoire) + " %" : "")));
-    r.appendChild(el("td", "", j.adversaire));
-    r.appendChild(el("td", "", j.titulaire));
-    r.appendChild(el("td", "", nb(j.projete)));
-    r.appendChild(el("td", "", Math.round(100 * j.p75) + " %"));
-    t.appendChild(r);
-  });
-  p.appendChild(t);
-  if (posable) {
-    const b = el("button", "bouton plein", "✓ Je l'ai posée dans Sorare");
-    b.onclick = async () => {
-      const s = etatFoot(c);
-      const posee = { id: Date.now().toString(36), le: new Date().toISOString(), acquis: 0,
-                      texte: e.joueurs.map(j => j.nom + (j.capitaine ? "*" : "")).join(", "),
-                      joueurs: e.joueurs.map(j => ({ joueur: j.joueur, bonus: j.bonus, capitaine: !!j.capitaine })) };
-      b.disabled = true;
-      try { await enregistrerFoot(c.alias, { palier: s.palier, vies: s.vies, posees: [...s.posees, posee].slice(-4) }); }
-      catch (x) { flash = "⚠️ Non enregistré : " + x.message; }
-      afficher();
-    };
-    p.appendChild(b);
-  }
-  return p;
-}
-
-function choixEtatFoot(c, s) {
-  const d = el("details"); d.appendChild(el("summary", "", "🎚️ Palier " + s.palier + " · " + s.vies + " vie" + (s.vies > 1 ? "s" : "") + " — changer"));
-  const changer = async (palier, vies) => {
-    try { await enregistrerFoot(c.alias, { palier, vies, posees: palier === s.palier ? s.posees : [] }); }
-    catch (x) { flash = "⚠️ Non enregistré : " + x.message; }
-    afficher();
-  };
-  d.appendChild(el("div", "etiquette", "Palier"));
-  const cp = el("div", "choix");
-  [1, 2, 3, 4, 5, 6].forEach(x => { const b = el("button", "", String(x)); b.setAttribute("aria-pressed", x === s.palier); b.onclick = () => changer(x, s.vies); cp.appendChild(b); });
-  d.appendChild(cp); d.appendChild(el("div", "etiquette", "Vies (équipes posées comprises)"));
-  const cv = el("div", "choix vies");
-  [1, 2, 3, 4].forEach(x => { const b = el("button", "", String(x)); b.setAttribute("aria-pressed", x === s.vies); b.onclick = () => changer(s.palier, x); cv.appendChild(b); });
-  d.appendChild(cv);
-  return d;
-}
-
-function afficherFoot() {
-  barreSports();
-  const ong = document.getElementById("onglets"); ong.replaceChildren();
+function afficherSansDonnees() {
+  document.getElementById("onglets").replaceChildren();
   const z = document.getElementById("vue"); z.replaceChildren();
-  if (flash) { z.appendChild(el("div", "note", flash)); flash = ""; }
-  if (!F) { z.appendChild(el("div", "vide", fMessage || "Chargement…")); return; }
-  const quand = new Date(F.calcule_le), age = (Date.now() - quand) / 36e5, maj = document.getElementById("maj");
-  if (!maj.textContent.startsWith("foot") && !maj.textContent.startsWith("⚠️ foot")) {   // heure NBA gardée pour le retour
-    maj.dataset.nba = maj.textContent; maj.dataset.nbaVieux = maj.classList.contains("vieux") ? "1" : "0";
-  }
-  maj.classList.toggle("vieux", age > 12);
-  maj.textContent = (age > 12 ? "⚠️ " : "") + "foot maj " + fmt({ weekday: "short", hour: "2-digit", minute: "2-digit" }).format(quand);
-  F.comptes.forEach((c, i) => {
-    const b = el("button", "", c.alias); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", i === fCompte);
-    b.onclick = () => { fCompte = i; memo("onglet-foot", i); afficher(); window.scrollTo({ top: 0 }); };
-    ong.appendChild(b);
+  z.appendChild(el("div", "vide", fMessage || "Chargement…"));
+}
+
+// ---------- Composer une équipe foot avec sa galerie ----------
+function compoValide(prises) {
+  const n = k => prises.filter(x => x.poste === k).length;
+  if (prises.length !== 5) return "5 joueurs";
+  if (n("G") !== 1) return "1 gardien";
+  if (!n("D") || !n("M") || !n("A")) return "au moins 1 défenseur, 1 milieu et 1 attaquant";
+  if (!prises.some(x => x.capitaine)) return "choisir le capitaine";
+  return "";
+}
+function ouvrirSelectionFoot(c, fait, remplace) {
+  const galerie = c.galerie || [], prises = [];
+  const engagees = {};
+  equipesBloquantes(c).forEach(e => e.cartes.forEach(x => { const k = x.joueur + "|" + x.edition; engagees[k] = (engagees[k] || 0) + 1; }));
+  let filtre = "", bonusSeul = false, poste = "";
+  const v = el("div", "voile");
+  const barre = el("div", "barre"); barre.appendChild(el("h3", "", "Compose ton équipe")); const compteur = el("div", "compteur"); barre.appendChild(compteur); v.appendChild(barre);
+  const choisies = el("div", "choisies"); v.appendChild(choisies);
+  const cap = el("div", "choix-capitaine"); v.appendChild(cap);
+  const rech = el("input"); rech.type = "search"; rech.placeholder = "Rechercher un joueur"; rech.oninput = () => { filtre = rech.value.toLowerCase(); dessiner(); }; v.appendChild(rech);
+  const f = el("div", "filtres");
+  const filtreBouton = (txt, act) => { const b = el("button", "", txt); b.onclick = () => { act(b); dessiner(); }; f.appendChild(b); return b; };
+  filtreBouton("✨ Bonus", b => { bonusSeul = !bonusSeul; b.setAttribute("aria-pressed", bonusSeul); });
+  const boutonsPoste = [];
+  [["", "Tous"], ["G", "G"], ["D", "D"], ["M", "M"], ["A", "A"]].forEach(([k, t]) => {
+    const b = filtreBouton(t, () => { poste = k; boutonsPoste.forEach(x => x.setAttribute("aria-pressed", x === b)); }); boutonsPoste.push(b);
   });
-  const c = F.comptes[fCompte], s = etatFoot(c);
-
-  const sc = el("div", "scene");
-  sc.appendChild(el("div", "badge-mode", "⚽ Set Foot · Arcade"));
-  const cons = el("div", "consigne"); cons.appendChild(document.createTextNode("Compose une équipe qui dépasse les "));
-  cons.appendChild(el("b", "", "◆ " + CIBLES_FOOT[s.palier] + " pts")); sc.appendChild(cons);
-  sc.appendChild(el("div", "coeurs", "💚".repeat(Math.max(0, s.vies - s.posees.length)) + "⏳".repeat(Math.min(s.posees.length, s.vies))));
-  if (LOTS_FOOT[s.palier]) sc.appendChild(el("div", "note", "Récompense du palier : " + LOTS_FOOT[s.palier]));
-  z.appendChild(sc);
-  z.appendChild(choixEtatFoot(c, s));
-  if (!FETATS[c.alias]) z.appendChild(el("div", "alerte", "Choisis ton palier et tes vies ci-dessus : le calcul utilise sinon l'état par défaut (palier 1, 4 vies)."));
-  if (c.palier !== s.palier || c.vies !== s.vies) z.appendChild(el("div", "note", "Calcul fait pour le palier " + c.palier + " avec " + c.vies + " vie(s) : le recalcul pour ton nouvel état est en route."));
-
-  if (c.erreur) { const a = el("div", "alerte"); a.appendChild(el("b", "", "⚠️ Calcul en échec pour ce compte")); a.appendChild(el("div", "", c.erreur)); z.appendChild(a); return; }
-
-  const d = el("div", "panneau");
-  d.appendChild(el("div", "titre-centre", (c.decision.type === "poser" ? "✅ " : "⏸️ ") + c.decision.titre));
-  d.appendChild(el("div", "note", c.decision.texte));
-  if (c.valeur_jouer !== null && c.valeur_jouer !== undefined)
-    d.appendChild(el("div", "note", "Valeur espérée d'ici la fin du set : " + nb(c.valeur_attendre, 1) + " € en attendant, " + nb(c.valeur_jouer, 1) + " € en posant maintenant."));
-  z.appendChild(d);
-  (c.decision.equipes || []).forEach((e, k) => z.appendChild(compoFoot(c, e, "Équipe à poser " + (k + 1), true)));
-
-  // Équipes posées : chance de passer d'après le dernier calcul
-  if (s.posees.length) {
-    const p = el("div", "panneau"); p.appendChild(el("div", "titre-centre", "Mes équipes posées"));
-    s.posees.forEach(x => {
-      const calc = (c.posees || []).find(y => y.id === x.id);
-      const l = el("div", "foot-ligne"); l.appendChild(el("span", "", x.texte));
-      l.appendChild(el("b", "", calc ? pct(calc.chance) : "au prochain calcul")); p.appendChild(l);
-      const r = el("button", "lien-texte", "Retirer (équipe terminée ou défaite)");
-      r.onclick = async () => {
-        try { await enregistrerFoot(c.alias, { palier: s.palier, vies: s.vies, posees: s.posees.filter(y => y.id !== x.id) }); }
-        catch (e) { flash = "⚠️ Non enregistré : " + e.message; }
-        afficher();
+  boutonsPoste[0].setAttribute("aria-pressed", true);
+  v.appendChild(f);
+  // Chaque carte compte sur le prochain match de son équipe après l'engagement : « maintenant », ou un jour passé
+  // (8 h à Paris) pour une équipe faite plus tôt dans Sorare
+  let engagee = null;
+  const jours = el("div", "filtres"); jours.appendChild(el("span", "compteur", "Engagée :"));
+  const boutonsJour = [];
+  const auj = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  const decaler = (j, n) => new Date(Date.parse(j + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const nomJour = j => fmt({ weekday: "short", day: "numeric" }).format(new Date(j + "T12:00:00Z"));
+  const choix = [[null, "maintenant"]];
+  for (let n = 0; n <= 4; n++) { const j = decaler(auj, -n); choix.push([j, (n === 0 ? "ce matin" : nomJour(j)) + " · 8 h"]); }
+  choix.forEach(([n, txt]) => {
+    const b = el("button", "", txt); b.setAttribute("aria-pressed", n === null);
+    b.onclick = () => { engagee = n; boutonsJour.forEach(x => x.setAttribute("aria-pressed", x === b)); dessiner(); };
+    boutonsJour.push(b); jours.appendChild(b);
+  });
+  v.appendChild(jours);
+  const dateEngagement = () => engagee === null ? null : engagee + "T07:00:00Z";      // 8 h à Paris (heure d'hiver)
+  const grille = el("div", "grille"); v.appendChild(grille);
+  const bas = el("div", "bas"); const annuler = el("button", "bouton", "Annuler"); const valider = el("button", "bouton plein", "Enregistrer l'équipe");
+  bas.appendChild(annuler); bas.appendChild(valider); v.appendChild(bas);
+  annuler.onclick = () => { v.remove(); document.body.style.overflow = ""; };
+  valider.onclick = async () => { v.remove(); document.body.style.overflow = ""; await ajouterEquipe(c, prises, dateEngagement(), fait, remplace); };
+  const avecPoste = (k, p) => { if (p) k.querySelector(".visuel").appendChild(el("div", "poste", p)); return k; };
+  function dessiner() {
+    const manque = compoValide(prises);
+    compteur.textContent = prises.length + " / 5" + (manque ? " · il faut " + manque : " · prête");
+    valider.disabled = !!manque;
+    choisies.replaceChildren();
+    for (let i = 0; i < 5; i++) {
+      if (prises[i]) { const k = avecPoste(carteJeu(prises[i], { score: false, nom: true }), prises[i].poste); k.onclick = () => { prises.splice(i, 1); dessiner(); }; choisies.appendChild(k); }
+      else choisies.appendChild(el("div", "vide-case"));
+    }
+    cap.replaceChildren();
+    if (prises.length) {
+      cap.appendChild(el("span", "compteur", "Capitaine (+50 %) :"));
+      prises.forEach(x => {
+        const b = el("button", "", x.nom.split(" ").slice(-1)[0]); b.setAttribute("aria-pressed", !!x.capitaine);
+        b.onclick = () => { prises.forEach(y => y.capitaine = y === x); dessiner(); };
+        cap.appendChild(b);
+      });
+    }
+    grille.replaceChildren();
+    galerie.filter(g => (!filtre || g.nom.toLowerCase().includes(filtre)) && (!bonusSeul || g.bonus > 1) && (!poste || g.poste === poste)).slice(0, 200).forEach(g => {
+      const k = avecPoste(carteJeu(g, { nom: true, score: false }), g.poste);
+      const cle = g.joueur + "|" + g.edition, dispo = g.nombre - (engagees[cle] || 0);
+      if (prises.some(x => x.joueur === g.joueur && x.edition === g.edition)) k.classList.add("prise");
+      else if (dispo <= 0) k.classList.add("engagee");
+      k.appendChild(el("div", "nom-carte", "L10 " + nb(g.l10) + (dispo <= 0 ? " · en jeu" : "")));
+      k.onclick = () => {
+        const i = prises.findIndex(x => x.joueur === g.joueur && x.edition === g.edition);
+        if (i >= 0) prises.splice(i, 1);
+        else if (prises.length < 5 && !prises.some(x => x.joueur === g.joueur)) prises.push({ ...g, capitaine: false });
+        dessiner();
       };
-      p.appendChild(r);
+      grille.appendChild(k);
     });
-    z.appendChild(p);
   }
-
-  z.appendChild(el("div", "titre-centre", "Mes meilleures compos pour " + CIBLES_FOOT[c.palier] + " pts"));
-  (c.compos || []).forEach((e, k) => z.appendChild(compoFoot(c, e, "Compo " + (k + 1), true)));
-
-  if ((c.creneaux || []).length) {
-    const p = el("div", "panneau"); p.appendChild(el("div", "titre-centre", "Meilleure chance par créneau"));
-    const t = el("table", "tab-foot"); const tete = el("tr");
-    ["Créneau", "Seul", "Sur plusieurs"].forEach(x => tete.appendChild(el("th", "", x))); t.appendChild(tete);
-    c.creneaux.forEach(x => {
-      const r = el("tr"); const j = jourHeure(x.date);
-      r.appendChild(el("td", "", j.jour + " " + j.heure)); r.appendChild(el("td", "", pct(x.seul))); r.appendChild(el("td", "", pct(x.plusieurs)));
-      t.appendChild(r);
-    });
-    p.appendChild(t); z.appendChild(p);
-  }
-  z.appendChild(el("div", "note", "Galerie lue " + (c.galerie_lue_le ? fmt({ weekday: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(c.galerie_lue_le)) : "?")
-    + " (" + c.cartes + " cartes). Joueurs retenus : titulaires officiels ou au moins 85 % de chances (70 % au-delà de 48 h). L'outil ne pose rien dans Sorare."));
-  const a = el("a", "lien", "Ouvrir Sorare"); a.href = "https://sorare.com/fr/football"; a.rel = "noopener"; z.appendChild(a);
+  document.body.appendChild(v); document.body.style.overflow = "hidden"; dessiner();
 }

@@ -5,11 +5,11 @@ Usage :
     SORARE_SLUGS="identifiant1,identifiant2,identifiant3" python passage.py [--compte William] [--sans-historique]
 
 Les identifiants ne sont écrits dans aucun fichier (règle 2) ni affichés : chaque compte porte un alias
-(config.yaml). L'état du plateau et les équipes posées de chaque compte viennent de la page (etats_page.json,
-lu dans Cloudflare par le flux GitHub) ; sans lui, l'état par défaut de config.yaml.
+(config.yaml). L'état du plateau (palier, vies, équipes engagées) est lu dans Sorare par l'API publique ; les
+équipes saisies dans la page viennent de equipes_page.json, lu dans Cloudflare par le flux GitHub.
 L'outil ne pose aucune équipe (règle 4).
 
-Écrit : donnees/conseil/<galerie>.md (fiche), site/donnees.json (page, en clair : chiffré avant publication),
+Écrit : donnees/brut/journal (prévisions à vérifier), site/donnees.json (page, en clair : chiffré avant publication),
 donnees/veilles.json (heures de relance avant les matchs).
 """
 
@@ -29,12 +29,13 @@ import yaml
 
 import assistant_jour as aj
 import galerie
+import page_foot as pf
 from faisabilite import Client
 
 RACINE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(RACINE, "site", "donnees.json")
 VEILLES = os.path.join(RACINE, "donnees", "veilles.json")
-ETATS = os.path.join(RACINE, "etats_page.json")
+SAISIES = os.path.join(RACINE, "equipes_page.json")
 JOURNAL_PASSAGE = os.path.join("donnees", "brut", "journal")      # gardé en cache, pas dans le dépôt
 
 
@@ -58,12 +59,32 @@ def identifiants(comptes: list[dict], argv: list[str]) -> dict:
     return out
 
 
-def lire_etats() -> dict:
-    """État saisi dans la page, par alias : {palier, vies, posees: [{id, joueurs: [{joueur, bonus, capitaine}], acquis}]}."""
-    if not os.path.exists(ETATS):
+def lire_saisies() -> dict:
+    """Équipes saisies dans la page, par alias : [{id, le, saisie, palier, cible, cartes: [{joueur, edition, bonus,
+    nom, capitaine}]}] (même format que les équipes NBA, avec le capitaine)."""
+    if not os.path.exists(SAISIES):
         return {}
-    with open(ETATS, encoding="utf-8") as f:
-        return json.load(f) or {}
+    with open(SAISIES, encoding="utf-8") as f:
+        d = json.load(f) or {}
+    return {k: v for k, v in d.items() if isinstance(v, list)}
+
+
+def lire_tableau(c: Client, alias: str, slug: str | None) -> list[dict]:
+    """Plateau du compte lu dans Sorare (API publique) ; si la lecture échoue, la dernière lecture gardée sert."""
+    chemin = os.path.join(galerie.BRUT, "plateau_%s.json" % alias)
+    if slug:
+        try:
+            t = pf.lire_plateau(c, slug)
+            os.makedirs(galerie.BRUT, exist_ok=True)
+            with open(chemin, "w", encoding="utf-8") as f:
+                json.dump(t, f)
+            return t
+        except Exception as e:                          # jamais l'identifiant dans le message
+            print("%s : lecture du plateau impossible (%s), dernière lecture utilisée." % (alias, type(e).__name__))
+    if os.path.exists(chemin):
+        with open(chemin, encoding="utf-8") as f:
+            return json.load(f)
+    return []
 
 
 def historique_a_jour(minutes: float) -> None:
@@ -108,20 +129,6 @@ def lire_galerie(c: Client, etiquette: str, slug: str | None) -> tuple[list[dict
     return d["cartes"], d.get("lu_le")
 
 
-def heures_de_veille(r: dict, maintenant: datetime, avant_min: int) -> list[str]:
-    """Relance avant le premier match de chaque équipe conseillée qui n'a pas encore commencé : les compos officielles
-    sont alors sorties, et le conseil peut changer."""
-    debuts = set()
-    for e in (r.get("decision", {}).get("equipes") or []) + r.get("compos", [])[:3]:
-        debuts.add(e["debut"])
-    sortie = []
-    for d in sorted(debuts):
-        t = datetime.fromisoformat(d.replace("Z", "+00:00")) - timedelta(minutes=avant_min)
-        if t > maintenant:
-            sortie.append(iso(t))
-    return sortie[:6]
-
-
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="Passage complet des comptes du Set foot")
@@ -135,7 +142,7 @@ def main() -> int:
     cfg = lire_config()
     comptes = cfg["comptes"]
     slugs = identifiants(comptes, sys.argv)
-    etats = lire_etats()
+    saisies = lire_saisies()
     if not a.sans_historique:
         historique_a_jour(a.historique_minutes)
     ctx = aj.preparer(float(cfg.get("horizon_jours", 8)))
@@ -155,38 +162,41 @@ def main() -> int:
     sortie, veilles = [], {}
     for compte in comptes:
         alias, etiquette = compte["alias"], compte["galerie"]
-        if a.compte and alias != a.compte:
-            if alias in ancien:
-                sortie.append(ancien[alias])
-                veilles[alias] = ancien_v.get(alias, [])
+        # un compte non demandé garde son dernier calcul s'il est là (en local) ; sur GitHub la page précédente
+        # n'est pas gardée : tous les comptes sont alors recalculés, pour qu'aucun ne disparaisse de la page
+        if a.compte and alias != a.compte and "plan" in ancien.get(alias, {}):
+            sortie.append(ancien[alias])
+            veilles[alias] = ancien_v.get(alias, [])
             continue
-        e = etats.get(alias) or {}
-        palier = int(e.get("palier") or cfg["etat_defaut"]["palier"])
-        vies = int(e.get("vies") or cfg["etat_defaut"]["vies"])
         try:
             cartes, lu = lire_galerie(c, etiquette, slugs.get(alias))
-            args = SimpleNamespace(palier=palier, vies=vies, posee=e.get("posees") or [], comparer=[], compos=5,
-                                   titulaire_min=0.85, titulaire_min_loin=0.70, risque_titulaire=False,
-                                   fin_set=cfg.get("fin_set", "2027-01-07"), galerie=etiquette,
-                                   journal=JOURNAL_PASSAGE)
-            texte, r = aj.conseiller(ctx, args, cartes)
-            with open(os.path.join(aj.SORTIE, etiquette + ".md"), "w", encoding="utf-8") as f:
-                f.write(texte)
-            r.update({"alias": alias, "galerie_lue_le": lu, "cartes": len(cartes),
-                      "etat_source": "page" if e else "défaut"})
-            veilles[alias] = heures_de_veille(r, maintenant, int(cfg.get("veille_minutes_avant", 45)))
-            print("%s : palier %d, %d vie(s) — %s" % (alias, palier, vies, r["decision"]["titre"]))
+            tableau = lire_tableau(c, alias, slugs.get(alias))
+            args = SimpleNamespace(titulaire_min=0.85, titulaire_min_loin=0.70, fin_set=cfg.get("fin_set", "2027-01-07"))
+            r = pf.compte(alias, ctx, cartes, tableau, saisies.get(alias) or [], args)
+            proposees = r.pop("_journal")
+            if r["etat_lu"]:
+                aj.ecrire_journal(maintenant, ctx["proj"], cartes, ctx["sources"], proposees, [],
+                                  aj.mo.CIBLES[r["etat_lu"]["palier"]], JOURNAL_PASSAGE, etiquette)
+            r["galerie_lue_le"] = lu
+            veilles[alias] = pf.heures_de_veille(r, ctx["jours"], maintenant, int(cfg.get("veille_minutes_avant", 45)))
+            p = r["plan"]
+            print("%s : %s — %s" % (alias, "palier %d, %d vie(s) libre(s), %d équipe(s) engagée(s)"
+                                    % (r["etat_lu"]["palier"], r["etat_lu"]["vies"], r["etat_lu"]["engagees"])
+                                    if r["etat_lu"] else "plateau illisible",
+                                    "aucune vie libre" if not p else "%d équipe(s) à poser, chance %.1f %%"
+                                    % (len(p["equipes"]), 100 * p["chance"])))
         except Exception as ex:
             traceback.print_exc()
-            r = {"alias": alias, "palier": palier, "vies": vies, "erreur": "%s : %s" % (type(ex).__name__, ex)}
+            r = {"alias": alias, "erreur": "%s : %s" % (type(ex).__name__, ex), "calcule_le": iso(maintenant)}
             for s in slugs.values():                         # jamais l'identifiant dans la page
                 r["erreur"] = r["erreur"].replace(s, "…")
         sortie.append(r)
 
     page = {"sport": "foot", "calcule_le": iso(datetime.now(timezone.utc)), "comptes": sortie,
-            "fin_set": cfg.get("fin_set"), "valeur_gemme": aj.mo.VALEUR_GEMME}
+            "fin_edition": cfg.get("fin_set", "2027-01-07") + "T23:59:59Z", "valeur_gemme": aj.mo.VALEUR_GEMME,
+            "cibles": {str(k): v for k, v in aj.mo.CIBLES.items()}, "absence_par_jour": 0.0}
     os.makedirs(os.path.dirname(SITE), exist_ok=True)
-    texte = json.dumps(page, ensure_ascii=False, indent=1)
+    texte = json.dumps(page, ensure_ascii=False, separators=(",", ":"))
     for s in slugs.values():
         assert s not in texte, "identifiant de compte dans les données de la page"
     with open(SITE, "w", encoding="utf-8") as f:

@@ -63,7 +63,7 @@ jobs:
           key: donnees-${{ github.run_id }}
           restore-keys: donnees-
 
-      - name: Lire l'état saisi dans la page
+      - name: Lire les équipes saisies dans la page
         if: vars.PUBLIER_CLOUDFLARE == 'oui'
         continue-on-error: true
         env:
