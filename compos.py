@@ -33,6 +33,7 @@ AGENT = "Mozilla/5.0 (assistant set foot, usage personnel)"
 P_TIT_PROBABLE = 0.85          # dans la compo probable
 P_TIT_HORS_PROBABLE = 0.08     # hors de la compo probable, pas blessé
 FACTEUR_INCERTAIN = 0.5        # blessé incertain (QUES)
+RW_HEURES_ONZE = 48            # au-delà, le onze probable RotoWire est une ébauche : seules les blessures comptent
 
 
 def normaliser(texte: str) -> list[str]:
@@ -230,10 +231,13 @@ def probas_rotowire(ligues: list[str], matchs_sorare: list[dict], effectifs: dic
     return infos, perdus
 
 
-def combiner(p_modele: tuple[float, float], officielle: str | None, rw: dict | None) -> tuple[float, float, str]:
+def combiner(p_modele: tuple[float, float], officielle: str | None, rw: dict | None,
+             loin: bool = False) -> tuple[float, float, str]:
     """(P(titulaire), P(entre | remplaçant), source) pour un joueur.
 
-    officielle : "titulaire", "remplacant", "absent" (compo Sorare publiée) ou None."""
+    officielle : "titulaire", "remplacant", "absent" (compo Sorare publiée) ou None.
+    loin : match à plus de RW_HEURES_ONZE heures ; RotoWire y publie déjà un onze, mais c'est le dernier onze
+    connu recopié, pas une prévision : on n'en garde que les blessures."""
     pt, pe = p_modele
     if officielle == "titulaire":
         return 1.0, 0.0, "officielle"
@@ -245,6 +249,10 @@ def combiner(p_modele: tuple[float, float], officielle: str | None, rw: dict | N
         return pt, pe, "modèle"
     if rw["blessure"] == "OUT":
         return 0.0, 0.0, "RotoWire (absent)"
+    if loin:
+        if rw["blessure"] == "QUES":
+            return pt * FACTEUR_INCERTAIN, pe * FACTEUR_INCERTAIN, "modèle, RotoWire (incertain)"
+        return pt, pe, "modèle"
     if rw["statut"] == "is-confirmed":
         return (1.0, 0.0, "RotoWire (officielle)") if rw["dans_onze"] else (0.0, pe, "RotoWire (officielle)")
     p = max(pt, P_TIT_PROBABLE) if rw["dans_onze"] else min(pt, P_TIT_HORS_PROBABLE)   # dans le onze : jamais sous le modèle

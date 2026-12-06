@@ -1,0 +1,171 @@
+{
+ "le": "2026-12-06T11:09:50Z",
+ "cible": 440,
+ "compos": [
+  {
+   "nom": "Compo 1 de l'assistant",
+   "chance": 0.0525,
+   "moyenne": 357.2373046875,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "sven-ulreich",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "min-jae-kim",
+     "bonus": 0.0,
+     "capitaine": true
+    },
+    {
+     "joueur": "rodrigo-hernandez-cascante",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "tom-bischof",
+     "bonus": 0.0,
+     "capitaine": false
+    }
+   ]
+  },
+  {
+   "nom": "Compo 2 de l'assistant",
+   "chance": 0.044,
+   "moyenne": 336.4541320800781,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "gregor-kobel",
+     "bonus": 0.15,
+     "capitaine": false
+    },
+    {
+     "joueur": "min-jae-kim",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "tom-bischof",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "jude-bellingham",
+     "bonus": 0.05,
+     "capitaine": true
+    }
+   ]
+  },
+  {
+   "nom": "Compo 3 de l'assistant",
+   "chance": 0.0365,
+   "moyenne": 334.5538330078125,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "stole-dimitrievski",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "min-jae-kim",
+     "bonus": 0.0,
+     "capitaine": true
+    },
+    {
+     "joueur": "jude-bellingham",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "rodrigo-hernandez-cascante",
+     "bonus": 0.05,
+     "capitaine": false
+    }
+   ]
+  },
+  {
+   "nom": "Compo 4 de l'assistant",
+   "chance": 0.033,
+   "moyenne": 319.0728454589844,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "gregor-kobel",
+     "bonus": 0.15,
+     "capitaine": false
+    },
+    {
+     "joueur": "jonathan-clauss",
+     "bonus": 0.1,
+     "capitaine": false
+    },
+    {
+     "joueur": "jude-bellingham",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "alejandro-baena-rodriguez",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "alejandro-grimaldo-garcia",
+     "bonus": 0.0,
+     "capitaine": true
+    }
+   ]
+  },
+  {
+   "nom": "Compo 5 de l'assistant",
+   "chance": 0.028,
+   "moyenne": 322.02142333984375,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "yehvann-diouf",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "alejandro-grimaldo-garcia",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "jude-bellingham",
+     "bonus": 0.05,
+     "capitaine": true
+    },
+    {
+     "joueur": "julian-alvarez",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "jonathan-clauss",
+     "bonus": 0.1,
+     "capitaine": false
+    }
+   ]
+  }
+ ]
+}

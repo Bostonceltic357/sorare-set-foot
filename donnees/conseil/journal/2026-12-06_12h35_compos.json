@@ -1,0 +1,171 @@
+{
+ "le": "2026-12-06T11:35:15Z",
+ "cible": 440,
+ "compos": [
+  {
+   "nom": "Compo 1 de l'assistant",
+   "chance": 0.06,
+   "moyenne": 353.8304748535156,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "caoimhin-kelleher",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "jonathan-clauss",
+     "bonus": 0.1,
+     "capitaine": false
+    },
+    {
+     "joueur": "tom-bischof",
+     "bonus": 0.0,
+     "capitaine": true
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "min-jae-kim",
+     "bonus": 0.0,
+     "capitaine": false
+    }
+   ]
+  },
+  {
+   "nom": "Compo 2 de l'assistant",
+   "chance": 0.0475,
+   "moyenne": 353.90863037109375,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "caoimhin-kelleher",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "min-jae-kim",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "tom-bischof",
+     "bonus": 0.0,
+     "capitaine": true
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "gerard-martin-langreo",
+     "bonus": 0.05,
+     "capitaine": false
+    }
+   ]
+  },
+  {
+   "nom": "Compo 3 de l'assistant",
+   "chance": 0.0425,
+   "moyenne": 339.28179931640625,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "gregor-kobel",
+     "bonus": 0.15,
+     "capitaine": false
+    },
+    {
+     "joueur": "willi-orban",
+     "bonus": 0.1,
+     "capitaine": false
+    },
+    {
+     "joueur": "joey-veerman",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": true
+    },
+    {
+     "joueur": "gerard-martin-langreo",
+     "bonus": 0.05,
+     "capitaine": false
+    }
+   ]
+  },
+  {
+   "nom": "Compo 4 de l'assistant",
+   "chance": 0.037,
+   "moyenne": 347.3848876953125,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "senne-lammens",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "min-jae-kim",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "tom-bischof",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": true
+    },
+    {
+     "joueur": "gerard-martin-langreo",
+     "bonus": 0.05,
+     "capitaine": false
+    }
+   ]
+  },
+  {
+   "nom": "Compo 5 de l'assistant",
+   "chance": 0.0365,
+   "moyenne": 333.99749755859375,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "julen-agirrezabala-astulez",
+     "bonus": 0.15,
+     "capitaine": false
+    },
+    {
+     "joueur": "gerard-martin-langreo",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "nadiem-amiri",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "alejandro-grimaldo-garcia",
+     "bonus": 0.0,
+     "capitaine": true
+    }
+   ]
+  }
+ ]
+}

@@ -51,3 +51,6 @@ def test_combiner():
     assert cp.combiner(modele, None, {"dans_onze": True, "blessure": None, "statut": "is-expected"})[0] == cp.P_TIT_PROBABLE
     assert cp.combiner(modele, None, None)[:2] == modele
     assert cp.combiner((0.95, 0.4), None, {"dans_onze": True, "blessure": None, "statut": "is-expected"})[0] == 0.95
+    hors = {"dans_onze": False, "blessure": None, "statut": "is-expected"}
+    assert cp.combiner(modele, None, hors, loin=True)[:2] == modele          # onze lointain : ébauche ignorée
+    assert cp.combiner(modele, None, dict(hors, blessure="OUT"), loin=True)[:2] == (0.0, 0.0)

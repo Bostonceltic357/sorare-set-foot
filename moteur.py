@@ -32,7 +32,7 @@ K = len(FENETRES)
 CAPITAINE = 0.5
 POSTES_CHAMP = ("Defender", "Midfielder", "Forward")
 EMPLACEMENTS = ("Goalkeeper", "Defender", "Midfielder", "Forward", "Libre")
-VALEUR_GEMME = 0.20           # euros, valeur retenue par le Set NBA (valeur_gemme.py)
+VALEUR_GEMME = 0.02           # euros, mesurée par le Set NBA (valeur_gemme.py, ouvertures de packs simulées : 0,02-0,03 €)
 RECOMPENSES = {1: (0, 0, 2000), 2: (0, 0, 5000), 3: (0, 10, 0), 4: (0, 30, 0), 5: (100, 0, 0), 6: (1000, 0, 0)}
 CANDIDATS_PAR_POSTE = 40      # au-delà, un joueur n'a aucune chance d'entrer dans la meilleure équipe
 

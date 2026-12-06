@@ -214,7 +214,13 @@ def projeter(sortie: str, debut: str, fin: str, n: int = 4000, graine: int = 0, 
                 t_ = tits[k]
                 S[t_, k] = np.clip(S[t_, k] + a_ + b_ * (S[t_, k] - 50), 0, 100)
                 st = S[tits[k], k]
+                # mêmes tirages, comptés titulaire : ceux où il ne démarre pas sont remplacés par des tirages où il
+                # démarre (sert quand la compo officielle sera connue avant de poser)
+                s_tit = S[:, k].copy()
+                if t_.any() and (~t_).any():
+                    s_tit[~t_] = rng.choice(S[t_, k], int((~t_).sum()))
                 joueurs[j["joueur"]] = {"poste": j["poste"], "equipe": j["equipe"], "tirages": S[:, k].astype(np.float32),
+                                        "tirages_tit": s_tit.astype(np.float32),
                                         "reel": float(j["score"] or 0.0),
                                         "p_tit": probas.get((mid, j["joueur"]), (0.0, 0.0))[0],
                                         "si_titulaire": float(st.mean()) if len(st) else float("nan"),

@@ -13,7 +13,7 @@ L'outil ne pose aucune équipe (règle 4) : il propose, tu poses toi-même sur S
 
 Usage :
     $env:SORARE_COMPTE_1 = "<identifiant public>"   (pour relire la galerie ; sinon la dernière lecture sert)
-    python assistant_jour.py --palier 5 --vies 4 [--jours 3] [--titulaire-min 0.85] [--fin-set 2026-12-31]
+    python assistant_jour.py --palier 5 --vies 4 [--jours 8] [--titulaire-min 0.85] [--fin-set 2026-12-31]
         [--posee "Logan Costa, Jude Bellingham*, Raphinha, Fabian Rieder +63.2"]   (une par équipe déjà posée)
 Écrit donnees/conseil/<galerie>.md.
 """
@@ -164,7 +164,7 @@ def ligne_joueur(joueur: str, bonus: float, capitaine: bool, mid: str, proj: dic
     m, d = proj[mid], proj[mid]["joueurs"][joueur]
     adv = d["adversaire"]
     facilite = "facile" if adv >= 1.08 else "difficile" if adv <= 0.92 else "moyen"
-    s = d["tirages"]
+    s = d["tirages_tit"]
     return "| %s%s | %s | %s %s–%s | %s | %s | %s (%.2f) | %s | %.0f | %s | %d %% |" % (
         joueur, " **(C)**" if capitaine else "", NOMS_EDITION.get(round(bonus, 2), "+%d %%" % round(100 * bonus)),
         heure(m["date"]), m["dom"].split("-")[0], m["ext"].split("-")[0],
@@ -265,6 +265,20 @@ def ecrire_journal(maintenant, proj: dict, cartes: list[dict], sources: dict, co
     return chemin
 
 
+def au_premier_creneau(proj: dict, jour: str, p_min: float) -> dict:
+    """Vue des projections pour une compo posée juste avant le créneau `jour` : une compo se fige au premier match
+    d'un de ses joueurs. Les joueurs de ce créneau sont connus (compo officielle sortie) : un joueur retenu y est
+    compté titulaire. Ceux des créneaux suivants gardent leur risque de ne pas jouer, faute de pouvoir les changer."""
+    vue = {}
+    for mid, m in proj.items():
+        if m["date"] != jour:
+            vue[mid] = m
+            continue
+        vue[mid] = dict(m, joueurs={j: (dict(d, tirages=d["tirages_tit"]) if d["p_tit"] >= p_min else d)
+                                    for j, d in m["joueurs"].items()})
+    return vue
+
+
 def lancer(args) -> int:
     t0 = time.time()
     maintenant = datetime.now(timezone.utc)
@@ -289,6 +303,7 @@ def lancer(args) -> int:
     noms = compos.noms_joueurs(c, [j for eff in effectifs.values() for j in eff])
     rw, perdus = compos.probas_rotowire(sorted({g["ligue"] for g in matchs}), matchs, effectifs, alias_equipes(), noms)
     sources = {}
+    loin_de = {g["id"]: g["date"] > iso(maintenant + timedelta(hours=compos.RW_HEURES_ONZE)) for g in matchs}
 
     def corriger(probas):
         out = {}
@@ -299,12 +314,8 @@ def lancer(args) -> int:
                 cote = "dom" if joueur in effectifs.get(g["dom"], []) else "ext"
                 off = ("titulaire" if joueur in o[cote]["titulaires"] else
                        "remplacant" if joueur in o[cote]["remplacants"] else "absent")
-            pt, pe, src = compos.combiner(p, off, rw.get((mid, joueur)))
+            pt, pe, src = compos.combiner(p, off, rw.get((mid, joueur)), loin_de.get(mid, False))
             src = "%d %% (%s)" % (round(100 * pt), src)
-            if not args.risque_titulaire and args.titulaire_min <= pt < 1.0:
-                # Retenu = titulaire : la compo se pose à la sortie des compos officielles ; le score n'est pas
-                # rabaissé par le risque de ne pas jouer, ce risque sert seulement à retenir ou écarter le joueur.
-                pt, pe, src = 1.0, 0.0, src + ", compté titulaire"
             out[(mid, joueur)] = (pt, pe)
             sources[(mid, joueur)] = src
         return out
@@ -321,8 +332,13 @@ def lancer(args) -> int:
     print("Projections : %d matchs, %d créneaux, galerie %d cartes (%.0f s)" % (len(proj), len(jours), len(cartes),
                                                                                   time.time() - t0))
     offres, equipes = [], []
+    limite_rw = iso(maintenant + timedelta(hours=compos.RW_HEURES_ONZE))
     for i in range(len(jours)):
-        o, e = bt.offres_du_jour(cartes, proj, calendrier, jours, i, premier, args.titulaire_min)
+        # créneau lointain : seul le modèle connaît les titulaires ; le jour venu, les compos seront connues,
+        # donc un titulaire habituel (--titulaire-min-loin) y compte comme pour un créneau proche
+        seuil = args.titulaire_min if jours[i] <= limite_rw else min(args.titulaire_min, args.titulaire_min_loin)
+        vue = proj if args.risque_titulaire else au_premier_creneau(proj, jours[i], seuil)
+        o, e = bt.offres_du_jour(cartes, vue, calendrier, jours, i, premier, seuil)
         offres.append(o)
         equipes.append(e)
     r = mo.recompenses()
@@ -338,8 +354,9 @@ def lancer(args) -> int:
     cible = mo.CIBLES[args.palier]
     L = ["# Conseil du %s — palier %d (%d pts), %d vie(s)" % (maintenant.astimezone().strftime("%d/%m %Hh%M"),
                                                                args.palier, cible, args.vies), "",
-         "Créneau suivant : %s. Joueurs retenus : titulaires officiels ou au moins %d %% de chances d'être titulaire, "
-         "comptés alors comme titulaires (pose la compo une fois les compos officielles sorties)."
+         "Créneau suivant : %s. Joueurs retenus : titulaires officiels ou au moins %d %% de chances d'être titulaire. "
+         "Une compo se fige au premier match d'un de ses joueurs : pose-la juste avant, compos officielles sorties ; "
+         "les joueurs de ce premier créneau sont alors comptés titulaires, ceux des matchs suivants gardent leur risque."
          % (heure(jours[0]) if jours else "aucun", round(100 * args.titulaire_min)), ""]
     # Les meilleures compos du palier, tous créneaux et toutes durées confondus (une compo se pose à l'avance)
     vues, classement = set(), []
@@ -441,11 +458,14 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Conseil du jour pour le Set foot")
     ap.add_argument("--palier", type=int, required=True)
     ap.add_argument("--vies", type=int, required=True)
-    ap.add_argument("--jours", type=float, default=3.0, help="matchs à venir pris en compte")
+    ap.add_argument("--jours", type=float, default=8.0,
+                    help="matchs à venir pris en compte (8 jours, comme la NBA : la décision jouer ou attendre voit la suite)")
+    ap.add_argument("--titulaire-min-loin", type=float, default=0.70,
+                    help="même seuil pour un créneau à plus de 48 h, estimé par le modèle seul (compos encore inconnues)")
     ap.add_argument("--titulaire-min", type=float, default=0.85,
                     help="seuil pour retenir un joueur ; au-dessus, il est compté titulaire")
     ap.add_argument("--risque-titulaire", action="store_true",
-                    help="garder le risque de non-titularisation dans les scores (au lieu de compter titulaire)")
+                    help="garder le risque de non-titularisation même pour le premier créneau d'une compo")
     ap.add_argument("--fin-set", default="2026-12-31")
     ap.add_argument("--galerie", default="compte1")
     ap.add_argument("--variable", default="SORARE_COMPTE_1")
