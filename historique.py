@@ -282,7 +282,7 @@ def extraire(args) -> int:
 
         a_faire = []
         for ligue, matchs in liste.items():
-            joues = [g for g in matchs if g["statusTyped"] == "played" and t - date_utc(g["date"]) >= DELAI_MIN]
+            joues = [g for g in matchs if g["statusTyped"] == "played" and t - date_utc(g["date"]) >= timedelta(hours=args.delai)]
             if args.essai:
                 par_saison = defaultdict(list)
                 for g in joues:
@@ -614,6 +614,9 @@ def main() -> int:
     e = sous.add_parser("extraire")
     e.add_argument("--essai", action="store_true", help="1 match par ligue et par saison")
     e.add_argument("--pause", type=float, default=fa.PAUSE, help="secondes entre deux requêtes")
+    e.add_argument("--delai", type=float, default=DELAI_MIN.total_seconds() / 3600,
+                   help="heures après le match avant de l'extraire (plus court : minutes et compos à jour, score "
+                        "peut-être encore révisé ; il est relu ensuite tant qu'il n'est pas définitif)")
     sous.add_parser("construire")
     k = sous.add_parser("controle")
     k.add_argument("joueur")

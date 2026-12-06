@@ -1,0 +1,171 @@
+{
+ "le": "2026-12-05T14:41:30Z",
+ "cible": 440,
+ "compos": [
+  {
+   "nom": "Compo 1 de l'assistant",
+   "chance": 0.163,
+   "moyenne": 390.3972473144531,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "gregor-kobel",
+     "bonus": 0.15,
+     "capitaine": false
+    },
+    {
+     "joueur": "jordan-teze",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "rodrigo-hernandez-cascante",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": true
+    },
+    {
+     "joueur": "gerard-martin-langreo",
+     "bonus": 0.05,
+     "capitaine": false
+    }
+   ]
+  },
+  {
+   "nom": "Compo 2 de l'assistant",
+   "chance": 0.162,
+   "moyenne": 390.2404479980469,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "gregor-kobel",
+     "bonus": 0.15,
+     "capitaine": false
+    },
+    {
+     "joueur": "eric-garcia-martret",
+     "bonus": 0.0,
+     "capitaine": false
+    },
+    {
+     "joueur": "rodrigo-hernandez-cascante",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": true
+    },
+    {
+     "joueur": "gerard-martin-langreo",
+     "bonus": 0.05,
+     "capitaine": false
+    }
+   ]
+  },
+  {
+   "nom": "Compo 3 de l'assistant",
+   "chance": 0.161,
+   "moyenne": 392.8995056152344,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "gregor-kobel",
+     "bonus": 0.15,
+     "capitaine": false
+    },
+    {
+     "joueur": "jordan-teze",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "rodrigo-hernandez-cascante",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": true
+    },
+    {
+     "joueur": "jude-bellingham",
+     "bonus": 0.05,
+     "capitaine": false
+    }
+   ]
+  },
+  {
+   "nom": "Compo 4 de l'assistant",
+   "chance": 0.16,
+   "moyenne": 392.51141357421875,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "gregor-kobel",
+     "bonus": 0.15,
+     "capitaine": false
+    },
+    {
+     "joueur": "gerard-martin-langreo",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "rodrigo-hernandez-cascante",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": true
+    },
+    {
+     "joueur": "jude-bellingham",
+     "bonus": 0.05,
+     "capitaine": false
+    }
+   ]
+  },
+  {
+   "nom": "Compo 5 de l'assistant",
+   "chance": 0.1415,
+   "moyenne": 386.8906555175781,
+   "acquis": 0.0,
+   "joueurs": [
+    {
+     "joueur": "berke-ozer",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "gerard-martin-langreo",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "rodrigo-hernandez-cascante",
+     "bonus": 0.05,
+     "capitaine": false
+    },
+    {
+     "joueur": "raphael-dias-belloli",
+     "bonus": 0.0,
+     "capitaine": true
+    },
+    {
+     "joueur": "eric-garcia-martret",
+     "bonus": 0.0,
+     "capitaine": false
+    }
+   ]
+  }
+ ]
+}

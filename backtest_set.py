@@ -67,7 +67,7 @@ def preparer_jours(proj: dict) -> tuple[list[str], dict, dict]:
 
 
 def candidats(cartes: list[dict], proj: dict, calendrier: dict, jours: list[str], i: int, premier: dict,
-              fenetre: int) -> list[mo.Candidat]:
+              fenetre: int, p_min: float = 0.0) -> list[mo.Candidat]:
     """Cartes disponibles au créneau i dont le prochain match tombe dans les `fenetre` créneaux suivants."""
     avant = premier[jours[i]]
     debut_jour = jours[i]
@@ -79,6 +79,8 @@ def candidats(cartes: list[dict], proj: dict, calendrier: dict, jours: list[str]
         if prochain is None or prochain[2] >= i + fenetre:
             continue
         d = proj[prochain[1]]["joueurs"][c["joueur"]]
+        if d["p_tit"] < p_min:
+            continue
         t = d["tirages"]
         h = len(t) // 2
         sortie.append(mo.Candidat(c["carte"], c["joueur"], tuple(c["postes"]), c["bonus"], t[:h], t[h:],
@@ -103,15 +105,16 @@ def resume(e: dict, i: int, jours: list[str]) -> dict:
             "total_b": e["total_b"]}
 
 
-def offres_du_jour(cartes, proj, calendrier, jours, i, premier) -> tuple[mo.Offres, dict]:
+def offres_du_jour(cartes, proj, calendrier, jours, i, premier, p_min: float = 0.0) -> tuple[mo.Offres, dict]:
     nuit = np.zeros((1, mo.PALIERS, mo.VIES))
     mixte = np.zeros((1, mo.K, mo.PALIERS))
     duree = np.ones((1, mo.K, mo.PALIERS), int)
     duree_nuit = np.array([apres_resultat(jours, i, jours[i])])
     rapide = np.zeros((1, mo.K, mo.PALIERS))
     equipes = {"nuit": {}, "mixte": defaultdict(dict), "rapide": defaultdict(dict)}
-    c_nuit = candidats(cartes, proj, calendrier, jours, i, premier, 1)
-    c_fen = {f: candidats(cartes, proj, calendrier, jours, i, premier, f) for f in mo.FENETRES if i + f <= len(jours)}
+    c_nuit = candidats(cartes, proj, calendrier, jours, i, premier, 1, p_min)
+    c_fen = {f: candidats(cartes, proj, calendrier, jours, i, premier, f, p_min) for f in mo.FENETRES
+             if i + f <= len(jours)}
     for p, cible in mo.CIBLES.items():
         lst = [dict(resume(e, i, jours), palier=p) for e in mo.plusieurs(c_nuit, cible, mo.VIES)]
         equipes["nuit"][p] = lst

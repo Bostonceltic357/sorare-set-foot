@@ -35,6 +35,7 @@ L2 = 1.0
 NOMS = ["constante", "titulaire_dernier", "part_tit_3", "part_tit_5", "part_tit_10", "minutes_5",
         "feuille_dernier", "absences_suite", "nouveau", "anciennete", "domicile", "repos",
         "coupe", "minutes_coupe_recente", "avant_coupe"]
+A_VENIR = "A_VENIR"     # statut des lignes d'un match pas encore joué (conseil du jour)
 COUPE = "uefa-"          # préfixe des slugs des coupes d'Europe
 
 
@@ -104,6 +105,8 @@ def construire_exemples(lignes: list[tuple]) -> list[dict]:
                                  "entre": int(not tit and mins > 0), "minutes": mins,
                                  "tit_dernier": x[1], "part5": x[3]})
             coupe_prec = {}
+            if any(statut == A_VENIR for *_, statut in matchs[mid]):
+                continue                                 # match pas encore joué : rien à apprendre
             for joueur, poste, tit, mins, statut in matchs[mid]:
                 sur_feuille = statut != "NOT_ON_GAME_SHEET"
                 for k in (("tout",) if est_coupe else ("tout", "ligue")):

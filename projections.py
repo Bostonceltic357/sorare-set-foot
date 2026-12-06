@@ -28,7 +28,12 @@ import simulation as sm
 from historique import DU_SET
 
 POSTES = sm.POSTES
-ECART_AA = 1.4          # facteur sur l'écart de l'AA à son attendu, réglé du 15/09 au 29/10/2026 (avant le set) : gros scores calibrés
+HAUT_SEUL = True        # ne relever que le haut : l'historique court sert à révéler un plafond, pas à rabaisser
+PLAFOND = 0.5           # poids de la distribution propre au joueur (ses 15 derniers matchs à 60 min ou plus), réglé plus bas
+# Recalage par poste des scores de titulaire, s -> s + a + b·(s - 50) : ajusté du 15/09 au 29/10/2026 sur tous les
+# titulaires (même remplacés tôt : on ne sait pas d'avance qui le sera), vérifié sur mars–avril 2026 et sur le set.
+RECALAGE = {"Goalkeeper": (-2.0, -0.05), "Defender": (-0.5, 0.05), "Midfielder": (-1.5, 0.10), "Forward": (-0.5, 0.05)}
+ECART_AA = 1.4          # facteur sur l'écart de l'AA à son attendu, réglé du 15/09 au 29/10/2026 et revérifié sur le set (backtest) après plafond et recalage
 
 
 def _db(sortie: str):
@@ -92,14 +97,17 @@ class Parametres:
         self.vises = sm.avec_cotes(self.vises, sortie)
 
 
-def tirer_minutes(js: list[dict], probas: dict, obs: dict, n: int, rng) -> np.ndarray:
-    """Minutes (n tirages × joueurs) : titulaire, entrant ou absent, puis minutes au poste."""
+def tirer_minutes(js: list[dict], probas: dict, obs: dict, n: int, rng, titulaires: list | None = None) -> np.ndarray:
+    """Minutes (n tirages × joueurs) : titulaire, entrant ou absent, puis minutes au poste. Si `titulaires` est
+    une liste, on y ajoute, joueur par joueur, les tirages où il est titulaire."""
     M = np.zeros((n, len(js)))
     for k, j in enumerate(js):
         pt, pe = probas.get((j["match"], j["joueur"]), (0.0, 0.0))
         u = rng.random(n)
         titulaire = u < pt
         entre = ~titulaire & (rng.random(n) < pe)
+        if titulaires is not None:
+            titulaires.append(titulaire)
         tit, ent = obs[j["poste"]]
         M[titulaire, k] = rng.choice(tit, int(titulaire.sum()))
         M[entre, k] = rng.choice(ent, int(entre.sum()))
@@ -140,21 +148,49 @@ def simuler_cote(js: list[dict], M: np.ndarray, pour: np.ndarray, contre: np.nda
     return np.where(M > 0, s, 0.0)
 
 
+def scores_passes(sortie: str) -> dict:
+    """Joueur -> [(date, score)] de ses matchs joués 60 minutes ou plus, par date."""
+    h = defaultdict(list)
+    q = ("SELECT a.joueur, m.date, a.score FROM apparitions a JOIN matchs m ON m.id = a.match_id "
+         "WHERE a.minutes >= 60 AND a.score IS NOT NULL ORDER BY m.date")
+    for j, d, sc in _db(sortie).execute(q):
+        h[j].append((d, sc))
+    return h
+
+
+def au_joueur(s: np.ndarray, tit: np.ndarray, hist: list[float], poids: float) -> np.ndarray:
+    """Rapproche, pour les tirages où le joueur est titulaire, la distribution du modèle de celle de ses derniers
+    matchs, rang pour rang (transformation croissante : l'ordre des tirages, donc la corrélation avec ses
+    coéquipiers et le scénario du match, est conservé)."""
+    if poids <= 0 or len(hist) < 5 or tit.sum() < 20:
+        return s
+    st = s[tit]
+    rangs = (np.argsort(np.argsort(st)) + 0.5) / len(st)
+    cible = np.quantile(np.asarray(hist, float), rangs)
+    out = s.copy()
+    out[tit] = np.clip(st + poids * (np.maximum(cible, st) - st) if HAUT_SEUL else (1 - poids) * st + poids * cible, 0, 100)
+    return out
+
+
 def projeter(sortie: str, debut: str, fin: str, n: int = 4000, graine: int = 0, depuis: str = "2023-07-01",
-             avant: str | None = None) -> dict:
+             avant: str | None = None, corriger=None) -> dict:
     """Pour chaque match entre debut et fin : date, équipes et, par joueur de l'effectif, poste, équipe,
     tirages du score (n,) et score réel (pour le backtest seulement). Ajustement sur les matchs joués entre
-    `depuis` et `avant` (par défaut : le début de la période visée)."""
+    `depuis` et `avant` (par défaut : le début de la période visée). `corriger(probas) -> probas` remplace les
+    probabilités de jouer du modèle (compositions officielles ou probables, conseil du jour)."""
     avant = avant or debut
     vises = matchs_vises(sortie, debut, fin)
     cibles = set(vises)
     probas = probas_minutes(sortie, cibles, depuis, avant)
+    if corriger:
+        probas = corriger(probas)
     obs = minutes_observees(sortie, depuis, avant)
     P = Parametres(sortie, cibles, depuis, avant)
     par_match = defaultdict(list)
     for x in P.vises:
         par_match[x["match"]].append(x)
     rng = np.random.default_rng(graine)
+    passes = scores_passes(sortie) if PLAFOND > 0 else {}
     sortie_m = {}
     for mid, js in par_match.items():
         date, ligue, dom, ext = vises[mid]
@@ -167,11 +203,23 @@ def projeter(sortie: str, debut: str, fin: str, n: int = 4000, graine: int = 0, 
         joueurs = {}
         for cote, pour, contre, lp, lc in (("dom", bd, be, lh, la), ("ext", be, bd, la, lh)):
             groupe = cotes[cote]
-            M = tirer_minutes(groupe, probas, obs, n, rng)
+            tits = []
+            M = tirer_minutes(groupe, probas, obs, n, rng, tits)
             S = simuler_cote(groupe, M, pour, contre, lp, lc, P, rng)
             for k, j in enumerate(groupe):
+                if PLAFOND > 0:
+                    hist = [sc for d_, sc in passes.get(j["joueur"], []) if d_ < date][-15:]
+                    S[:, k] = au_joueur(S[:, k], tits[k], hist, PLAFOND)
+                a_, b_ = RECALAGE.get(j["poste"], (0.0, 0.0))
+                t_ = tits[k]
+                S[t_, k] = np.clip(S[t_, k] + a_ + b_ * (S[t_, k] - 50), 0, 100)
+                st = S[tits[k], k]
                 joueurs[j["joueur"]] = {"poste": j["poste"], "equipe": j["equipe"], "tirages": S[:, k].astype(np.float32),
                                         "reel": float(j["score"] or 0.0),
-                                        "p_tit": probas.get((mid, j["joueur"]), (0.0, 0.0))[0]}
+                                        "p_tit": probas.get((mid, j["joueur"]), (0.0, 0.0))[0],
+                                        "si_titulaire": float(st.mean()) if len(st) else float("nan"),
+                                        "titulaire": tits[k],
+                                        "cote": cote, "p_v": float(j.get("p_v", np.nan)),
+                                        "adversaire": float(j["facteur_adv"]), "buts_pour": float(lp), "buts_contre": float(lc)}
         sortie_m[mid] = {"date": date, "ligue": ligue, "dom": dom, "ext": ext, "joueurs": joueurs}
     return sortie_m
