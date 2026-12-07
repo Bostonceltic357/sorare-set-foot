@@ -234,7 +234,55 @@ def calculer(ctx: dict, cartes: list[dict], args) -> dict:
             d["equipes"] = [] if d["type"] == "nuit" and d["n"] == 0 else equipes_de_la_decision(d, equipes[0], palier)
             d["attendre"] = float(v[1, palier - 1, vies]) if len(v) > 1 else 0.0
             decisions[(palier, vies)] = d
-    return {"jours": jours, "equipes": equipes, "decisions": decisions}
+    return {"jours": jours, "equipes": equipes, "decisions": decisions, "connues": connues, "v": v, "r": r}
+
+
+def decision_au(calc: dict, t: int, palier: int, vies: int) -> dict:
+    """Décision du moteur au créneau t (offres et valeurs vues depuis t) ; t = 0 : celle de calculer()."""
+    if t == 0:
+        return calc["decisions"][(palier, vies)]
+    c = calc["connues"]
+    vue = mo.Offres(c.nuit[t:], c.mixte[t:], c.duree[t:], c.duree_nuit[t:], c.rapide[t:])
+    d = mo.decision(vue, calc["v"][t:], calc["r"], palier, vies)
+    d["equipes"] = [] if d["type"] == "nuit" and d["n"] == 0 else equipes_de_la_decision(d, calc["equipes"][t], palier)
+    return d
+
+
+def prochaine(calc: dict, t: int, palier: int, vies: int) -> tuple[int, dict] | None:
+    """Premier créneau à partir de t où le moteur joue au moins une équipe : (créneau, décision)."""
+    while t < len(calc["jours"]):
+        d = decision_au(calc, t, palier, vies)
+        if d["equipes"]:
+            return t, d
+        t += 1
+    return None
+
+
+def deroule(calc: dict, palier: int, vies: int, etapes_max: int = 3) -> list[dict]:
+    """La suite du plan, telle que le moteur la jouerait sur les créneaux connus : si les équipes du prochain coup
+    ratent (vies en moins, créneaux suivants) et si elles passent (palier suivant, 4 vies neuves)."""
+    sortie = []
+    premier = prochaine(calc, 0, palier, vies)
+    if premier is None:
+        return sortie
+    t0, d0 = premier
+    if t0 > 0:                                   # le plan dit « attendre » : voici le premier créneau joué
+        sortie.append({"si": "attente", "palier": palier, "vies": vies, "t": t0, "d": d0})
+    fin0 = t0 + max(int(d0.get("duree") or 1), 1)
+    if palier < mo.PALIERS:
+        suivant = prochaine(calc, fin0, palier + 1, mo.VIES)
+        if suivant:
+            sortie.append({"si": "passe", "palier": palier + 1, "vies": mo.VIES, "t": suivant[0], "d": suivant[1]})
+    t, reste = fin0, vies - len(d0["equipes"])
+    while reste >= 1 and t < len(calc["jours"]) and sum(e["si"] == "rate" for e in sortie) < etapes_max:
+        x = prochaine(calc, t, palier, reste)
+        if x is None:
+            break
+        t, d = x
+        sortie.append({"si": "rate", "palier": palier, "vies": reste, "t": t, "d": d})
+        reste -= len(d["equipes"])
+        t += max(int(d.get("duree") or 1), 1)
+    return sortie
 
 
 # ---------- Le compte pour la page ----------
@@ -269,7 +317,17 @@ def compte(alias: str, ctx: dict, cartes_galerie: list[dict], tableau: list[dict
                 "vies_gardees": vies - len(lst), "equipes": lst, "annuler": [], "refaire": [], "change": False,
                 "garder_tel_quel": {"chance": chance_en_jeu}, "en_jeu": [s["id"] for s in avec_en_jeu],
                 "noms": {s["id"]: ", ".join(x["nom"].split(" ")[-1] for x in s["cartes"]) for s in avec_en_jeu},
-                "rapide": None}
+                "rapide": None, "suite": suite_de(palier, vies)}
+
+    def suite_de(palier: int, vies: int) -> list[dict]:
+        if vies < 1:
+            return []
+        sortie = []
+        for x in deroule(calc, palier, vies):
+            lst = [equipe_page(e, ctx, par_carte, noms) for e in x["d"]["equipes"]]
+            sortie.append({"si": x["si"], "palier": x["palier"], "vies": x["vies"], "creneau": calc["jours"][x["t"]],
+                           "chance": float(x["d"]["passe"]), "vies_gardees": x["vies"] - len(lst), "equipes": lst})
+        return sortie
 
     plan = plan_de(lu[0], min(lu[1], 4), en_jeu) if lu and (lu[1] >= 1 or en_jeu) else None
     plans = {"%d-%d" % (p, v): plan_de(p, v, []) for p in mo.CIBLES for v in range(1, 5)}
