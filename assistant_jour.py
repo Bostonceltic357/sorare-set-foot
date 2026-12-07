@@ -39,7 +39,7 @@ import galerie
 import minutes as mn
 import moteur as mo
 import projections as pj
-from faisabilite import Client
+from faisabilite import Client, saison_de
 from historique import COUPES, DU_SET, LIGUES
 
 HISTO = os.path.join("donnees", "historique")
@@ -106,7 +106,7 @@ def base_avec_avenir(matchs: list[dict]) -> tuple[str, dict]:
         effectifs[equipe] = vus
     for g in matchs:
         m = dict.fromkeys(cols_m)
-        m.update({"id": g["id"], "ligue": g["ligue"], "saison": 2026, "date": g["date"], "statut": "scheduled",
+        m.update({"id": g["id"], "ligue": g["ligue"], "saison": saison_de(g["date"]), "date": g["date"], "statut": "scheduled",
                   "dom": g["dom"], "ext": g["ext"], "cote_v_dom": g["cotes"][0], "cote_nul": g["cotes"][1],
                   "cote_v_ext": g["cotes"][2]})
         db.execute("INSERT OR REPLACE INTO matchs VALUES (%s)" % ",".join("?" * len(cols_m)), [m[k] for k in cols_m])
@@ -287,8 +287,12 @@ def preparer(horizon_jours: float) -> dict:
     debut, fin = iso(maintenant + timedelta(minutes=5)), iso(maintenant + timedelta(days=horizon_jours))
     c = Client(None)
     db = sqlite3.connect("file:%s?mode=ro" % os.path.join(HISTO, "historique.sqlite").replace("\\", "/"), uri=True)
-    du_set = {r[0] for r in db.execute("SELECT DISTINCT dom FROM matchs WHERE saison = 2026 AND ligue IN (%s)"
-                                       % ",".join("?" * len(LIGUES)), LIGUES)}
+    # Clubs des 4 ligues cette saison : seuls leurs matchs de coupe (Ligue des champions…) sont gardés
+    saison = maintenant.year if maintenant.month >= 7 else maintenant.year - 1
+    du_set = {r[0] for r in db.execute("SELECT DISTINCT dom FROM matchs WHERE saison = ? AND ligue IN (%s)"
+                                       % ",".join("?" * len(LIGUES)), [saison] + list(LIGUES))}
+    if not du_set:
+        raise RuntimeError("aucun match de la saison %d en base : historique incomplet, conseils impossibles" % saison)
     dernier = db.execute("SELECT max(date) FROM matchs").fetchone()[0]
     db.close()
     matchs = matchs_a_venir(c, debut, fin, du_set)

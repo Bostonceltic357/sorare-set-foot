@@ -23,6 +23,7 @@ import assistant_jour as aj
 import backtest_set as bt
 import compos
 import moteur as mo
+from faisabilite import saison_de
 
 Q_PLATEAU = """query($slug: String!) { user(slug: $slug) { setBoard(mode: CAREER, sport: FOOTBALL) { steps {
   level target state ... on CareerStep { remainingLineupsCount maxLineupsCount pendingLineupsCount lockedLineupsCount } } } } }"""
@@ -89,7 +90,7 @@ class Joues:
         derniers: dict[str, list[float]] = {}
         for joueur, equipe, score, minutes in db.execute(
                 "SELECT a.joueur, a.equipe, a.score, a.minutes FROM apparitions a JOIN matchs m ON m.id = a.match_id "
-                "WHERE m.date > ? ORDER BY m.date DESC", ("2026-07-01",)):
+                "WHERE m.date > ? ORDER BY m.date DESC", ("%d-07-01" % saison_de(depuis),)):
             if joueur not in joueurs:
                 continue
             self.equipe.setdefault(joueur, equipe)

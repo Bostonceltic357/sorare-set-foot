@@ -87,6 +87,30 @@ def lire_tableau(c: Client, alias: str, slug: str | None) -> list[dict]:
     return []
 
 
+def couverture_saison(maintenant: datetime) -> tuple[int, int]:
+    """(matchs relevés, matchs joués) de la saison en cours, d'après la dernière liste lue par historique.py.
+    Joués depuis plus de 2 jours : les plus récents attendent leur tour sans rendre la base douteuse."""
+    import gzip
+    import historique as hi
+    chemin = os.path.join(RACINE, "donnees", "brut", "liste_matchs.json.gz")
+    if not os.path.exists(chemin):
+        return 0, 0
+    with gzip.open(chemin, "rt", encoding="utf-8") as f:
+        liste = json.load(f)["matchs"]
+    courante = hi.saison_de(iso(maintenant))
+    faits = total = 0
+    for ligue, matchs in liste.items():
+        for g in matchs:
+            if g["statusTyped"] != "played" or hi.saison_de(g["date"]) != courante:
+                continue
+            if maintenant - hi.date_utc(g["date"]) < timedelta(days=2):
+                continue
+            total += 1
+            faits += os.path.exists(os.path.join(RACINE, hi.chemin_brut(os.path.join("donnees", "brut"), courante,
+                                                                       ligue, hi.uuid(g["id"]))))
+    return faits, total
+
+
 def historique_a_jour(minutes: float) -> None:
     """Matchs joués depuis le dernier passage, puis base reconstruite (40 s) s'il y en a de nouveaux.
     Le relevé est borné à `minutes` : chaque match est écrit dès qu'il est lu, le passage suivant reprend la suite
@@ -144,7 +168,13 @@ def main() -> int:
     slugs = identifiants(comptes, sys.argv)
     saisies = lire_saisies()
     if not a.sans_historique:
-        historique_a_jour(a.historique_minutes)
+        # Saison en cours pas encore entièrement relevée (premier relevé sur GitHub) : on lui donne le temps
+        faits, total = couverture_saison(datetime.now(timezone.utc))
+        minutes = a.historique_minutes
+        if not total or faits < 0.95 * total:
+            minutes = max(minutes, 150)
+            print("Saison en cours relevée à %d/%d : relevé prolongé à %d min." % (faits, total, minutes))
+        historique_a_jour(minutes)
     ctx = aj.preparer(float(cfg.get("horizon_jours", 8)))
     maintenant = ctx["maintenant"]
 
@@ -157,6 +187,15 @@ def main() -> int:
     if os.path.exists(VEILLES):
         with open(VEILLES, encoding="utf-8") as f:
             ancien_v = json.load(f).get("veilles", {})
+
+    # Garde-fou : sans la saison en cours, les projections reposent sur les saisons passées (titulaires d'avant)
+    faits, total = couverture_saison(maintenant)
+    alerte = None
+    if total and faits < 0.95 * total:
+        alerte = ("Historique incomplet sur le serveur : %d des %d matchs de la saison en cours relevés. Les joueurs "
+                  "sont jugés sur leurs saisons passées : ne suis pas ces équipes, le relevé se complète à chaque "
+                  "passage." % (faits, total))
+        print(alerte)
 
     c = Client(None)
     sortie, veilles = [], {}
@@ -178,6 +217,8 @@ def main() -> int:
                 aj.ecrire_journal(maintenant, ctx["proj"], cartes, ctx["sources"], proposees, [],
                                   aj.mo.CIBLES[r["etat_lu"]["palier"]], JOURNAL_PASSAGE, etiquette)
             r["galerie_lue_le"] = lu
+            if alerte:
+                r["controles"] = [alerte]
             veilles[alias] = pf.heures_de_veille(r, ctx["jours"], maintenant, int(cfg.get("veille_minutes_avant", 45)))
             p = r["plan"]
             print("%s : %s — %s" % (alias, "palier %d, %d vie(s) libre(s), %d équipe(s) engagée(s)"

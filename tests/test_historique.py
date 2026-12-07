@@ -63,7 +63,7 @@ def test_analyser():
 
 
 def test_ordre_saisons():
-    assert h.ordre_saisons({2023, 2024, 2025, 2026}, 2026) == [2025, 2024, 2023, 2026]
+    assert h.ordre_saisons({2023, 2024, 2025, 2026}, 2026) == [2026, 2025, 2024, 2023]
 
 
 def test_construire(tmp_path):

@@ -126,8 +126,9 @@ def chemin_brut(brut: str, saison: int, ligue: str, gid: str) -> str:
 
 
 def ordre_saisons(saisons, courante: int) -> list[int]:
-    """Saisons terminées de la plus récente à la plus ancienne, puis la saison en cours."""
-    return sorted((s for s in saisons if s < courante), reverse=True) + sorted(s for s in saisons if s >= courante)
+    """La saison en cours d'abord (c'est elle qui fait les projections), puis les saisons terminées de la plus
+    récente à la plus ancienne. Un relevé partiel (20 min par passage sur GitHub) sert ainsi tout de suite."""
+    return sorted(s for s in saisons if s >= courante) + sorted((s for s in saisons if s < courante), reverse=True)
 
 
 def a_refaire(chemin: str, date_match: datetime, t: datetime) -> bool:
@@ -294,7 +295,8 @@ def extraire(args) -> int:
                 if args.essai or a_refaire(ch, date_utc(g["date"]), t):
                     a_faire.append((s, g["date"], ligue, gid, ch))
         rang = {s: i for i, s in enumerate(ordre_saisons({x[0] for x in a_faire}, saison_de(iso(t))))}
-        a_faire.sort(key=lambda x: (rang[x[0]], x[1]))
+        a_faire.sort(key=lambda x: x[1], reverse=True)          # dans chaque saison, les matchs récents d'abord
+        a_faire.sort(key=lambda x: rang[x[0]])
         print("%d matchs à extraire (%d requêtes), pause %.1f s." % (len(a_faire), 3 * len(a_faire), args.pause),
               flush=True)
 
