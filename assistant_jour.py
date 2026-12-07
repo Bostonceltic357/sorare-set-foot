@@ -6,7 +6,7 @@
   3. Équipes par créneau (heure de coup d'envoi) et décision du moteur (moteur.py) pour le palier et les vies
      donnés : jouer maintenant, attendre, équipe sur plusieurs créneaux ou jeu en parallèle.
 Sécurité : un joueur n'entre dans une équipe que s'il est titulaire officiel ou s'il a au moins --titulaire-min
-de chances d'être titulaire (0,85 par défaut). Relancer environ une heure avant chaque créneau : les compos
+de chances d'être titulaire (0,70 par défaut, mesuré : 82 % de ces joueurs commencent). Relancer environ une heure avant chaque créneau : les compos
 officielles remplacent alors les probables.
 
 L'outil ne pose aucune équipe (règle 4) : il propose, tu poses toi-même sur Sorare.
@@ -529,7 +529,7 @@ def main() -> int:
                     help="matchs à venir pris en compte (8 jours, comme la NBA : la décision jouer ou attendre voit la suite)")
     ap.add_argument("--titulaire-min-loin", type=float, default=0.70,
                     help="même seuil pour un créneau à plus de 48 h, estimé par le modèle seul (compos encore inconnues)")
-    ap.add_argument("--titulaire-min", type=float, default=0.85,
+    ap.add_argument("--titulaire-min", type=float, default=0.70,
                     help="seuil pour retenir un joueur ; au-dessus, il est compté titulaire")
     ap.add_argument("--risque-titulaire", action="store_true",
                     help="garder le risque de non-titularisation même pour le premier créneau d'une compo")

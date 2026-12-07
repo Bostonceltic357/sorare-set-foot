@@ -210,7 +210,7 @@ def main() -> int:
         try:
             cartes, lu = lire_galerie(c, etiquette, slugs.get(alias))
             tableau = lire_tableau(c, alias, slugs.get(alias))
-            args = SimpleNamespace(titulaire_min=0.85, titulaire_min_loin=0.70, fin_set=cfg.get("fin_set", "2027-01-07"))
+            args = SimpleNamespace(titulaire_min=0.70, titulaire_min_loin=0.70, fin_set=cfg.get("fin_set", "2027-01-07"))
             r = pf.compte(alias, ctx, cartes, tableau, saisies.get(alias) or [], args)
             proposees = r.pop("_journal")
             if r["etat_lu"]:
